@@ -1061,7 +1061,24 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
         <div style={{ position: "absolute", inset: 14, borderRadius: 18, overflow: "hidden", border: `1px solid ${C.line}` }}>
           <MapContainer center={[38.4, 127.5]} zoom={6} minZoom={4} maxZoom={18} zoomControl={false} scrollWheelZoom={false} zoomSnap={0} zoomDelta={0.6} zoomAnimationThreshold={4} style={{ height: "100%", width: "100%" }}>
             <SmoothWheelZoom />
-            <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" maxZoom={19} maxNativeZoom={19} />
+            {/* 배경 지도 — CARTO Voyager는 키 없는 무료 타일 제공을 중단했다(모든 줌에서 "API KEY
+                REQUIRED" 워터마크 PNG를 404가 아닌 200으로 응답). 그 응급조치로 들어왔던 OSM 표준
+                타일(c47a3cf, 판 #4105)은 지명을 OSM `name` 태그 그대로 그려 중국은 한자, 일본은
+                가나, 한국은 한글로 섞여 나왔다. 그래서 키가 필요 없고 지명이 영문으로 통일되는
+                Esri 라이트 그레이 캔버스로 교체 — 바탕 + 지명을 두 겹으로 올린다.
+                실제 타일은 z13까지만 존재하므로(그 위는 "Map data not yet available" 회색판)
+                maxNativeZoom=13으로 묶고 그 이상은 확대 렌더시킨다. */}
+            <TileLayer
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+              attribution="&copy; Esri &mdash; Esri, DeLorme, NAVTEQ"
+              maxZoom={19}
+              maxNativeZoom={13}
+            />
+            <TileLayer
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}"
+              maxZoom={19}
+              maxNativeZoom={13}
+            />
             <HistoricalOverlay year={year} on={showGeo} />
             <MapPanes />
             <MapBinder mapRef={mapRef} viewRef={viewRef} />

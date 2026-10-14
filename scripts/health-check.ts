@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 // 결정적(모델 0) 사이트 점검. `npm run health` 로 데이터 정합성·로컬 사진·좌표,
-// `npm run health -- --links` 로 외부 출처·원격 사진 URL 생존까지 점검한다.
+// `npm run health -- --links` 로 외부 출처·원격 사진 URL + 배경 지도 타일 생존까지,
+// `npm run health -- --tiles` 로 배경 지도 타일만 빠르게 점검한다.
 // 각 이슈는 severity(error|warn) + autofix 가능 여부를 표기 → 루프가 안전한 것만 자동 처리.
 import fs from "node:fs";
 import path from "node:path";
@@ -95,8 +96,34 @@ async function checkLinks() {
   }
 }
 
+// 7) (옵션) 배경 지도 타일 생존 — 상태코드만으로는 못 잡는 장애를 겨냥한다.
+//    2026-10 CARTO가 키 없는 무료 raster 제공을 중단했을 때 404가 아니라 200 + image/png 로
+//    "API KEY REQUIRED" 워터마크(모든 줌에서 2,049B 고정)를 돌려줬다. 그래서 내용 크기까지 본다.
+//    기준 타일은 z6/x54/y24 — 한반도가 들어간 육지 타일이라 항상 내용이 있어야 한다.
+const TILES: { name: string; url: string; minBytes: number }[] = [
+  { name: "배경(Esri Base)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/6/24/54", minBytes: 4000 },
+  { name: "지명(Esri Reference)", url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/6/24/54", minBytes: 3000 },
+];
+async function checkTiles() {
+  for (const t of TILES) {
+    try {
+      const r = await fetch(t.url, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "MissionariesAtlas/1.0 (health-check; pgm@dreamyedu.net)" } });
+      if (!r.ok) { add("error", "tile", `${t.name} 타일 ${r.status}`); continue; }
+      const ct = r.headers.get("content-type") || "";
+      if (!ct.startsWith("image")) { add("error", "tile", `${t.name} 타일이 이미지가 아님(${ct})`); continue; }
+      const bytes = (await r.arrayBuffer()).byteLength;
+      if (bytes < t.minBytes)
+        add("error", "tile", `${t.name} 타일이 비정상적으로 작음 ${bytes}B(기준 ${t.minBytes}B 미만) — 공급자가 키를 요구하거나 빈 판을 보내는 중일 수 있다`);
+      else console.error(`  타일 OK: ${t.name} ${bytes}B`);
+    } catch (e) {
+      add("error", "tile", `${t.name} 타일 요청 실패: ${(e as Error).message}`);
+    }
+  }
+}
+
 async function main() {
   if (process.argv.includes("--links")) await checkLinks();
+  if (process.argv.includes("--links") || process.argv.includes("--tiles")) await checkTiles();
   const errors = issues.filter((i) => i.sev === "error");
   const warns = issues.filter((i) => i.sev === "warn");
   console.log(`\n=== 사이트 점검 결과 ===`);
