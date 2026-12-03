@@ -30,6 +30,7 @@ NODE_USE_ENV_PROXY=1 npm run build
 ## 배포
 
 - `main`에 푸시·병합되면 Vercel이 곧바로 프로덕션에 배포한다.
+- 자동 배포 절차(CLAUDE.md 5번): ① 작업 브랜치에서 `npx tsc --noEmit`·`npm run build` 통과 ② 브랜치 푸시 → 커밋 상태 Vercel `success`(Preview) ③ `git fetch origin main` 후 `main`이 작업 브랜치의 조상인지 확인 → `git push origin HEAD:main` ④ Production 배포 `success` 확인 ⑤ Playwright로 주요 경로 200·페이지 오류 0 확인 ⑥ 결과를 보고한다. ③에서 갈라져 있으면 병합하지 말고 보고한다.
 - 빌드 전 `prebuild`가 DB의 번역을 `lib/i18n/overrides.ts`와 `lib/data/i18n-names.ts`로 내보낸다. 빌드 뒤 두 파일이 바뀌어 있으면 의도한 번역 변경인지 보고 커밋한다. DB에 닿지 못하면 내보내기는 오류를 출력하고 기존 파일을 그대로 둔다(2026-12-03 수정 전에는 빈 파일로 덮어썼다).
 - 배포 확인: `gh api repos/yunamuk/missionariesfromaunae/commits/<sha>/status`가 Vercel `success`인지 본다. 브랜치 푸시는 Preview, `main`은 Production 배포가 된다. 그다음 운영 주소의 주요 경로(`/`, `/people`, `/people/<id>`, `/cemetery`, `/timeline`, `/interviews`, `/research`, `/sitemap.xml`)가 200인지 확인한다.
 - 이 컨테이너에서 운영 주소로 요청을 여러 번 보내면 Vercel 봇 방어가 `curl`을 막는다(403, 응답 헤더 `x-vercel-mitigated: challenge`). 사이트 장애가 아니다. 경로 점검은 Playwright 브라우저로 하고, 요청 수를 줄인다.
