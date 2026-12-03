@@ -4,6 +4,7 @@
 운영 방법(배포·관리자 요청 처리)은 [CLOUD.md](CLOUD.md)를 본다.
 
 점검 당시 세션: 환경 `Default`(개인), 네트워크 **제한 없음**, 이 저장소용 환경변수 **0개**.
+재점검(같은 날): `NEXT_PUBLIC_SUPABASE_URL`·`NEXT_PUBLIC_SUPABASE_ANON_KEY` 입력됨, `SUPABASE_SERVICE_ROLE_KEY`는 아직 없음. 빌드·로컬 기동 후 sitemap 68개 주소·인터뷰 페이지 전부 정상 응답, 운영 사이트와 작업 브랜치 Vercel 배포 모두 success.
 
 ## ① 환경 변수
 
