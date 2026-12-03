@@ -58,6 +58,22 @@ if [ -d missionariesfromaunae ]; then (cd missionariesfromaunae && npm ci --no-a
 
 이미 저장소에 `.claude/hooks/session-start.sh`(SessionStart 훅)가 있어 세션마다 `npm ci`(lock 변경 시)와 빈 `.env.local` 생성을 한다. 설치 스크립트를 환경에 넣으면 훅의 `npm ci`는 건너뛰어진다(중복 아님).
 
+## 환경변수 받기: `npm run env:pull`
+
+Vercel 프로젝트(`yunamuks-projects/missionaries`)의 값을 `.env.local`(gitignore 대상, 권한 600)에 합친다. 화면에는 이름과 상태만 찍는다.
+
+```bash
+npm run env:pull                       # production, 필요한 5개
+npm run env:pull -- --target preview   # preview 값
+npm run env:pull -- --all              # 모든 변수
+npm run env:pull -- --dry-run          # 이름·상태만, 파일 안 씀
+```
+
+- 인증: 클라우드에서는 프록시가 `api.vercel.com`에 넣는 Vercel 토큰을 쓴다. 로컬에서는 `VERCEL_TOKEN`.
+- **현재 막힘(2026-12-03)**: 환경의 Vercel 토큰이 `school-platform` 팀 전용이라 `yunamuks-projects`에 403. 같은 호스트에 비밀값은 하나뿐이므로, 토큰을 **두 팀을 모두 포함하는 범위**로 다시 만들어 기존 `api.vercel.com` 비밀값을 교체해야 한다(사람 작업). 교체 뒤 `npm run env:pull -- --dry-run`으로 확인.
+- Vercel에서 **Sensitive**로 지정한 변수는 API로 값을 읽을 수 없다. 그런 변수는 표시대로 클라우드 환경변수에 직접 넣는다.
+- 시험: 실제 API는 위 이유로 미확인. 가짜 API(`--api`)로 받기·Sensitive 표시·없는 변수·기존 줄 보존·403 안내를 확인함.
+
 ## 시험 결과 (각 1회)
 
 | 단계 | 결과 |

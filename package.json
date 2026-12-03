@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "health": "tsx --env-file=.env.local scripts/health-check.ts"
+    "health": "tsx --env-file=.env.local scripts/health-check.ts",
+    "env:pull": "tsx scripts/env-pull.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
