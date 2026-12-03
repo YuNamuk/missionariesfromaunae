@@ -13,7 +13,9 @@ const db = getServiceSupabase();
 const LOCALES = ["en", "mn"] as const;
 
 async function rows(like: string) {
-  const { data } = await db.from("app_settings").select("key,value").like("key", like);
+  // supabase-js는 오류를 throw하지 않고 {error}로 돌려준다 — 그대로 두면 빈 색인으로 기존 번역을 덮어쓴다.
+  const { data, error } = await db.from("app_settings").select("key,value").like("key", like);
+  if (error) throw new Error(`${like}: ${error.message}`);
   return (data ?? []) as { key: string; value: unknown }[];
 }
 
@@ -27,7 +29,9 @@ async function main() {
       if (n) person[id] = n;
     }
     const place: Record<string, string> = {};
-    const pl = (await db.from("app_settings").select("value").eq("key", `i18n.${loc}.places`).maybeSingle()).data?.value;
+    const plRes = await db.from("app_settings").select("value").eq("key", `i18n.${loc}.places`).maybeSingle();
+    if (plRes.error) throw new Error(`i18n.${loc}.places: ${plRes.error.message}`);
+    const pl = plRes.data?.value;
     if (pl && typeof pl === "object") Object.assign(place, pl);
     const heritage: Record<string, string> = {};
     for (const r of await rows(`i18n.${loc}.heritage.%`)) {

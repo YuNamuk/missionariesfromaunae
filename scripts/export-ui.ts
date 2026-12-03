@@ -13,7 +13,9 @@ const db = getServiceSupabase();
 const LOCALES = ["en", "mn"] as const;
 
 async function getMap(key: string): Promise<Record<string, string>> {
-  const { data } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
+  // supabase-js는 오류를 throw하지 않고 {error}로 돌려준다 — 그대로 두면 빈 맵으로 기존 번역을 덮어쓴다.
+  const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
+  if (error) throw new Error(`${key}: ${error.message}`);
   const v = data?.value;
   return v && typeof v === "object" ? (v as Record<string, string>) : {};
 }

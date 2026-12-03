@@ -9,7 +9,11 @@
    - 필수: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
    - 작업에 따라: `ANTHROPIC_API_KEY`(번역), `GEMINI_API_KEY`(초상 컬러화·삽화)
    - 같은 환경을 쓰는 사람은 값을 볼 수 있으므로 환경을 공유하지 않는다.
-3. **네트워크 허용 도메인**: `*.supabase.co`(필수), `server.arcgisonline.com`(지도 타일 점검), `*.wikimedia.org`·`archive.org`·`*.archive.org`(사진·사료 조사).
+3. **네트워크 허용 도메인**: 클라우드 환경 허용 목록은 와일드카드를 받지 않으므로 정확한 호스트를 넣는다.
+   - 필수: 프로젝트 Supabase 호스트(`<프로젝트ref>.supabase.co`, `NEXT_PUBLIC_SUPABASE_URL`의 호스트)
+   - 배포 점검: `missionaries-khaki.vercel.app`
+   - 작업에 따라: `server.arcgisonline.com`(지도 타일 점검), `commons.wikimedia.org`·`upload.wikimedia.org`·`archive.org`(사진·사료 조사)
+   - 2026-12-03 기준 Missionaries 환경에는 Supabase·배포 호스트 두 개가 등록돼 있다.
 
 환경변수가 없어도 타입체크와 빌드는 통과한다(정적 시드로 동작). 단 devreq·번역·시드 스크립트는 쓸 수 없다.
 
@@ -17,10 +21,17 @@
 
 `.claude/hooks/session-start.sh`가 의존성을 설치하고 빈 `.env.local`을 만든다. 그래서 `--env-file=.env.local`이 붙은 기존 명령을 그대로 쓸 수 있다.
 
+같은 훅이 `NODE_USE_ENV_PROXY=1`을 세션 환경에 넣는다. Node 내장 fetch(supabase-js)는 이 값이 없으면 클라우드 프록시를 쓰지 않아 DB 호출이 `fetch failed`로 실패한다. 이 변수는 클라우드 환경 설정에서 지정할 수 없다(예약된 이름). 훅이 돌지 않은 셸이면 명령 앞에 직접 붙인다.
+
+```bash
+NODE_USE_ENV_PROXY=1 npm run build
+```
+
 ## 배포
 
 - `main`에 푸시·병합되면 Vercel이 곧바로 프로덕션에 배포한다.
-- 빌드 전 `prebuild`가 DB의 번역을 `lib/i18n/overrides.ts`와 `lib/data/i18n-names.ts`로 내보낸다. 빌드 뒤 두 파일이 바뀌어 있으면 의도한 번역 변경인지 보고 커밋한다.
+- 빌드 전 `prebuild`가 DB의 번역을 `lib/i18n/overrides.ts`와 `lib/data/i18n-names.ts`로 내보낸다. 빌드 뒤 두 파일이 바뀌어 있으면 의도한 번역 변경인지 보고 커밋한다. DB에 닿지 못하면 내보내기는 오류를 출력하고 기존 파일을 그대로 둔다(2026-12-03 수정 전에는 빈 파일로 덮어썼다).
+- 배포 확인: `gh api repos/yunamuk/missionariesfromaunae/commits/<sha>/status`가 Vercel `success`인지 본다. 브랜치 푸시는 Preview, `main`은 Production 배포가 된다. 그다음 운영 주소의 주요 경로(`/`, `/people`, `/people/<id>`, `/cemetery`, `/timeline`, `/interviews`, `/research`, `/sitemap.xml`)가 200인지 확인한다.
 - 클라우드 DB 키는 **운영 DB**를 가리킨다. 별도 개발 DB는 없으므로 쓰기 스크립트는 곧바로 사이트에 반영된다.
 
 ## 데이터 흐름
