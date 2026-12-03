@@ -5,11 +5,7 @@
 ## 환경 설정 (사람이 한 번)
 
 1. **GitHub 연결**: 이 저장소에 쓰기 권한이 있는 계정(저장소 소유 계정)으로 Claude에 연결한다. 다른 계정이면 푸시가 403으로 거부된다.
-2. **환경변수**: 클라우드 환경 설정에 `.env` 형식으로 넣는다. 이름은 [.env.example](../.env.example) 참고.
-   - 필수: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-   - 작업에 따라: `ANTHROPIC_API_KEY`(번역), `GEMINI_API_KEY`(초상 컬러화·삽화)
-   - 같은 환경을 쓰는 사람은 값을 볼 수 있으므로 환경을 공유하지 않는다.
-3. **네트워크 허용 도메인**: `*.supabase.co`(필수), `server.arcgisonline.com`(지도 타일 점검), `*.wikimedia.org`·`archive.org`·`*.archive.org`(사진·사료 조사).
+2. **환경변수·허용 호스트**: 이름·용도·없을 때 증상은 [CLOUD-SETUP](CLOUD-SETUP.md)에 한 곳으로 정리했다. 같은 환경을 쓰는 사람은 값을 볼 수 있으므로 환경을 공유하지 않는다.
 
 환경변수가 없어도 타입체크와 빌드는 통과한다(정적 시드로 동작). 단 devreq·번역·시드 스크립트는 쓸 수 없다.
 
