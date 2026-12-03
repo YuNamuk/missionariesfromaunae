@@ -58,21 +58,21 @@ if [ -d missionariesfromaunae ]; then (cd missionariesfromaunae && npm ci --no-a
 
 이미 저장소에 `.claude/hooks/session-start.sh`(SessionStart 훅)가 있어 세션마다 `npm ci`(lock 변경 시)와 빈 `.env.local` 생성을 한다. 설치 스크립트를 환경에 넣으면 훅의 `npm ci`는 건너뛰어진다(중복 아님).
 
-## 환경변수 받기: `npm run env:pull`
+## 환경변수 옮기기 (선생님 Mac에서 한 번)
 
-Vercel 프로젝트(`yunamuks-projects/missionaries`)의 값을 `.env.local`(gitignore 대상, 권한 600)에 합친다. 화면에는 이름과 상태만 찍는다.
+저장소 폴더에서 실행하면 로컬 `.env.local`의 필요한 줄만 클립보드에 담고, 화면에는 **이름만** 보여 준다. 빈 값(`KEY=`)은 빠진다.
 
 ```bash
-npm run env:pull                       # production, 필요한 5개
-npm run env:pull -- --target preview   # preview 값
-npm run env:pull -- --all              # 모든 변수
-npm run env:pull -- --dry-run          # 이름·상태만, 파일 안 씀
+grep -E '^(NEXT_PUBLIC_SUPABASE_[A-Z_]+|SUPABASE_SERVICE_ROLE_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY)=.' .env.local \
+  | pbcopy && pbpaste | sed -E 's/=.*/=…/'
 ```
 
-- 인증: 클라우드에서는 프록시가 `api.vercel.com`에 넣는 Vercel 토큰을 쓴다. 로컬에서는 `VERCEL_TOKEN`.
-- **현재 막힘(2026-12-03)**: 환경의 Vercel 토큰이 `school-platform` 팀 전용이라 `yunamuks-projects`에 403. 같은 호스트에 비밀값은 하나뿐이므로, 토큰을 **두 팀을 모두 포함하는 범위**로 다시 만들어 기존 `api.vercel.com` 비밀값을 교체해야 한다(사람 작업). 교체 뒤 `npm run env:pull -- --dry-run`으로 확인.
-- Vercel에서 **Sensitive**로 지정한 변수는 API로 값을 읽을 수 없다. 그런 변수는 표시대로 클라우드 환경변수에 직접 넣는다.
-- 시험: 실제 API는 위 이유로 미확인. 가짜 API(`--api`)로 받기·Sensitive 표시·없는 변수·기존 줄 보존·403 안내를 확인함.
+그다음 클라우드 환경 설정의 환경변수 칸에 붙여 넣는다(`.env` 형식 그대로). 이 앱 전용 개인 환경에 넣는다 — service role 키는 운영 DB 쓰기 권한이다.
+
+- 담기는 것: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`(로컬에 값이 있는 것만).
+- 일부러 뺀 것: `ADMIN_EMAIL`·`VERCEL_DEPLOY_HOOK_URL`·`INGEST_TOKEN`·`CRAWLER_USER_AGENT`(세션 작업에 불필요, ① 표 참고).
+- 붙여 넣은 뒤 새 세션에서 시작 훅이 "환경변수 없음" 경고를 내지 않으면 끝.
+- Vercel API로 직접 받는 방법은 쓰지 않는다: 세션의 Vercel 토큰이 이 앱의 팀(`yunamuks-projects`)에 권한이 없고(403), Sensitive 변수는 API로도 읽히지 않는다.
 
 ## 시험 결과 (각 1회)
 
