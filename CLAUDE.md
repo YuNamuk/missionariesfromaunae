@@ -1,0 +1,29 @@
+# missionaries — 조선 선교사 온라인 자료실
+
+Next.js 16 + Supabase + Vercel. 데이터는 `lib/data/*`(정적 시드)가 기본이고 DB `app_settings`(JSONB KV)가 오버레이. 진실 원천이 둘임에 주의.
+
+작업은 Claude 클라우드 세션에서 이어간다(2026-12-03 전환). 환경변수·배포·로컬과의 차이는 `docs/CLOUD.md`.
+
+## 세션 규칙
+1. 세션 시작: `docs/IMPROVEMENTS.md` + devreq 큐(`npx tsx --env-file=.env.local scripts/devreq.ts list`)부터 확인.
+2. 한 세션 = 한 작업 단위. 완료 기준 = `npx tsc --noEmit`·`npm run build` 통과 + IMPROVEMENTS.md 상태 갱신(같은 커밋).
+3. 파괴적 작업(데이터 삭제, 스키마 변경)은 계획 보고 후 승인 대기.
+4. 번역 수정 시 순서: DB 수정 → `scripts/export-ui.ts`/`export-names.ts` → 재배포(prebuild가 export 실행).
+5. `main` 푸시는 곧 프로덕션 배포다. 배포 지시가 없으면 작업 브랜치와 PR까지만 한다.
+6. 공개 저장소다. 키·이메일·학생 정보를 커밋하지 않는다.
+7. 역사 내용은 날조 금지. 검증 가능한 출처가 없으면 비워 둔다.
+8. 다음 세션에 필요한 내용은 세션 안에만 두지 말고 `docs/`에 적어 커밋한다.
+
+## app_settings 키 규약
+`content.person.<id>` · `interview.videos` · `interview.content.<pid>` · `column.<id>` · `i18n.<locale>.<key>` · `roles`/`admins` · `proposals` · `devreq` · `rework` · `review` · `wd_candidates`. 새 키 패턴 추가 시 이 목록 갱신.
+
+## 작업별 문서
+코드 주석의 `[[이름]]`은 `docs/이름.md`를 가리킨다.
+- 인물 추가: `docs/person-add-pipeline.md` · 인용 추가 전: `docs/apocryphal-quotes.md`
+- 심화 컬럼: `docs/research-column-pipeline.md` · 초상·갤러리 컬러화: `docs/portrait-colorize.md`
+- 다국어: `docs/i18n-bilingual.md` · 관리자 권한: `docs/rbac-roles.md`
+
+## 현재 우선 지시사항
+1. `public/` 이미지 142MB → Supabase Storage 이전(`portraits` 버킷 프로비저닝 완료).
+2. 잔여 18명 프로필 서술(`lib/data/profiles.ts`).
+3. `lib/crawler/*`+`/api/ingest` 죽은 코드 여부 결정(제안만, 삭제는 승인 후).
