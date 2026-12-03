@@ -89,7 +89,17 @@ Rules:
   const data = await res.json();
   const tool = (data?.content ?? []).find((b: { type: string }) => b.type === "tool_use");
   if (!tool?.input || typeof tool.input !== "object") throw new Error("tool_use 출력 없음: " + JSON.stringify(data?.content ?? "").slice(0, 160));
-  return tool.input as Record<string, unknown>;
+  const out = tool.input as Record<string, unknown>;
+  // 모델이 중첩 객체를 이스케이프 안 된 JSON '문자열'로 돌려주는 경우가 있다(2026-12-03 인용 6건이 이렇게 저장돼 빈 인용으로 표시).
+  // 입력이 객체·배열인 키는 출력도 같은 모양이어야 저장한다. 아니면 실패로 남겨 재시도하게 한다.
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === null || typeof v !== "object") continue;
+    const o = out[k];
+    if (Array.isArray(v) !== Array.isArray(o) || o === null || typeof o !== "object") {
+      throw new Error(`출력 모양 불일치: "${k}"가 ${Array.isArray(v) ? "배열" : "객체"}가 아님(${typeof o})`);
+    }
+  }
+  return out;
 }
 
 // ── 인물 한국어 번들(정적 + ko 오버레이) ──

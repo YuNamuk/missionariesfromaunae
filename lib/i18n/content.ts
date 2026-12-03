@@ -170,6 +170,39 @@ export async function fetchAllTopicI18n(locale: Locale): Promise<Record<string, 
   }
 }
 
+export type Quote = { text: string; source: string };
+
+/** 출처가 원문 인용으로 시작하면(`"원문" — 출처`, `"원문" (출처)`) 원문과 나머지 출처로 나눈다. */
+export function splitQuoteSource(source: string): { original: string | null; attribution: string } {
+  const m = source.match(/^\s*["“]([^"”]+)["”]\s*(?:—\s*)?/);
+  if (!m) return { original: null, attribution: source };
+  return { original: m[1].trim(), attribution: source.slice(m[0].length).trim() };
+}
+
+const sameWords = (a: string, b: string) => {
+  const n = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return n(a) === n(b);
+};
+
+/** 인용(1차 자료) 로케일 표시값. 번역 위에 덮되, 출처 앞의 원문과 겹치지 않게 정리한다.
+ *  - 영어: 원문이 라틴 문자(영어 원문)면 원문을 인용으로 쓰고 출처 줄에는 출처만 — 역번역 문장을 그 사람의 말로 싣지 않는다.
+ *  - 그 밖: 인용문이 원문과 같으면 출처 줄에서 원문을 뺀다. 다르면(번역 + 원문) 그대로.
+ *  - 모양이 깨진 값(문자열 등)은 무시하고 한국어로 폴백. */
+export function localQuote(locale: Locale, ko: Quote | null | undefined, tr: unknown): Quote | null {
+  const valid = (q: unknown): Quote | null => {
+    if (!q || typeof q !== "object") return null;
+    const { text, source } = q as Partial<Quote>;
+    return typeof text === "string" && text.trim() ? { text, source: typeof source === "string" ? source : "" } : null;
+  };
+  const q = valid(tr) ?? valid(ko);
+  if (!q) return null;
+  const { original, attribution } = splitQuoteSource(q.source);
+  if (!original) return q;
+  if (locale === "en" && /[A-Za-z]/.test(original) && !/[\u3131-\u318E\uAC00-\uD7A3]/.test(original)) return { text: original, source: attribution };
+  if (sameWords(original, q.text)) return { text: q.text, source: attribution };
+  return q;
+}
+
 /** ko 값 위에 번역 값을 덮어 고른다. 번역이 비었으면 ko. */
 export function ov<T>(ko: T, tr: T | null | undefined): T {
   if (tr == null) return ko;

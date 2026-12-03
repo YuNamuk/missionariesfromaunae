@@ -52,3 +52,9 @@
 - **GitHub 연결**: 2026-06-30 사용자가 Vercel↔GitHub 연결. repo=`YuNamuk/missionariesfromaunae`, 로컬 remote `origin` 설정·main 푸시 완료. **이제 배포는 `git push origin main`** → Vercel 자동 빌드(prebuild 포함). (vercel --prod도 가능하나 git push가 정식)
 - **재배포 버튼**: /admin 번역 관리 상단 '사이트에 적용(재배포)'(super) → `/api/admin/redeploy` → `VERCEL_DEPLOY_HOOK_URL`(Vercel env, Deploy Hook `admin-redeploy`/main) 호출 → 리빌드 → prebuild가 DB 번역 반영. 메뉴·라벨·이름 수정 후 이 버튼이면 끝.
 - **미적용**: page metadata 타이틀/설명(브라우저 탭, 선택), `<html lang>`은 서버에서 정함(위 getLocale), network-graph(미사용). 품질: 영어 다듬음, **몽골어 자동 1차(원어민 검수 권장)** → /admin 언어별 편집으로 교정.
+
+## 인용(1차 자료) 표시 규칙 (2026-12-03)
+- 데이터: `quote.text`는 그 언어로 옮긴 인용, `quote.source`는 원문이 외국어면 `"원문" — 출처` 형식.
+- 표시는 `localQuote()`(lib/i18n/content.ts) 한 곳에서 정한다. 영어는 영어 원문을 인용으로 쓰고 출처 줄엔 출처만(역번역 문장을 그 사람의 말로 싣지 않는다). 다른 언어는 번역 + 원문·출처.
+- 번역 결과의 `quote`가 객체가 아니면 `translate.ts`가 실패로 처리한다(문자열로 저장되면 빈 인용이 된다).
+

@@ -20,7 +20,7 @@ import { fetchInterviewVideos, youtubeId } from "@/lib/db/interviews";
 import { YouTubePlayer } from "@/components/youtube-player";
 import { fetchPersonContent, fetchReview } from "@/lib/db/editable";
 import { getLocale } from "@/lib/i18n/server";
-import { fetchPersonI18n, fetchAllPersonI18n, fetchPlacesI18n, fetchRelationsI18n, ov } from "@/lib/i18n/content";
+import { fetchPersonI18n, fetchAllPersonI18n, fetchPlacesI18n, fetchRelationsI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
 
 // 로케일 쿠키 + 관리자 오버레이를 반영하기 위해 요청별 동적 렌더.
@@ -108,7 +108,7 @@ export default async function PersonPage({
     ministry: ov(ovc?.ministry ?? profile?.ministry ?? [], tr?.ministry),
     influence: ov(ovc?.influence ?? profile?.influence, tr?.influence),
     beauty: ov(ovc?.beauty ?? profile?.beauty, tr?.beauty),
-    quote: ov(ovc?.quote ?? profile?.quote, tr?.quote),
+    quote: localQuote(locale, ovc?.quote ?? profile?.quote, tr?.quote),
   };
   // 헤더·사실·연표·관계 등 인물 메타도 번역 오버레이로(없으면 원본).
   const L = {
@@ -218,7 +218,7 @@ export default async function PersonPage({
           <blockquote className="font-serif text-[22px] leading-[1.8] text-ink-800 sm:text-[27px]">
             &ldquo;{c.quote.text}&rdquo;
           </blockquote>
-          <figcaption className="mt-3 text-[12.5px] leading-relaxed text-ink-400">— {c.quote.source}</figcaption>
+          {c.quote.source && <figcaption className="mt-3 text-[12.5px] leading-relaxed text-ink-400">— {c.quote.source}</figcaption>}
         </figure>
       )}
 

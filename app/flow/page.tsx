@@ -4,7 +4,7 @@ import { profileFor } from "@/lib/data/profiles";
 import { PHOTOS } from "@/lib/data/photos";
 import { FlowExplorer, type FlowPerson, type RelItem } from "@/components/flow-explorer";
 import { getLocale } from "@/lib/i18n/server";
-import { fetchAllPersonI18n, fetchRelationsI18n, ov } from "@/lib/i18n/content";
+import { fetchAllPersonI18n, fetchRelationsI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
 
 export const dynamic = "force-dynamic"; // 로케일 쿠키 반영
@@ -33,7 +33,7 @@ export default async function FlowPage() {
       glyph: p.glyph,
       photo: PHOTOS[p.id]?.photo ?? null,
       summary: ov(p.summary, i18n[p.id]?.summary),
-      quote: ov(pr?.quote ?? null, i18n[p.id]?.quote),
+      quote: localQuote(locale, pr?.quote, i18n[p.id]?.quote),
     };
   }).sort((a, b) => a.year - b.year);
 

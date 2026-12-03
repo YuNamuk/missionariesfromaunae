@@ -9,7 +9,7 @@ import { PHOTOS } from "@/lib/data/photos";
 import { Portrait } from "@/components/color-mode";
 import { HERITAGE } from "@/lib/data/heritage";
 import { getLocale } from "@/lib/i18n/server";
-import { fetchAllPersonI18n, fetchAllTopicI18n, fetchPlacesI18n, fetchRelationsI18n, fetchAllHeritageI18n, ov } from "@/lib/i18n/content";
+import { fetchAllPersonI18n, fetchAllTopicI18n, fetchPlacesI18n, fetchRelationsI18n, fetchAllHeritageI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
 
 export const dynamic = "force-dynamic";
@@ -134,7 +134,7 @@ export default async function ResearchReport({ params }: { params: Promise<{ id:
                   <div className="min-w-0">
                     <div className="font-serif text-[16px] font-bold text-ink-900">{nmOf(p.id, p.name)} <span className="text-[12px] font-normal text-ink-400">{p.life}</span></div>
                     <div className="text-[11.5px] font-bold text-sky-700">{ov(p.org, i18n[p.id]?.org)} · {ov(p.role, i18n[p.id]?.role)}</div>
-                    <p className="font-serif mt-1 line-clamp-3 text-[12.5px] leading-relaxed text-ink-600">{(() => { const q = ov(pr?.quote ?? null, i18n[p.id]?.quote); return q ? `“${q.text}”` : ov(p.summary, i18n[p.id]?.summary); })()}</p>
+                    <p className="font-serif mt-1 line-clamp-3 text-[12.5px] leading-relaxed text-ink-600">{(() => { const q = localQuote(locale, pr?.quote, i18n[p.id]?.quote); return q ? `“${q.text}”` : ov(p.summary, i18n[p.id]?.summary); })()}</p>
                   </div>
                 </div>
               </Link>
