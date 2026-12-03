@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, LOCALE_NAME, LOCALE_SHORT, isLocale, type Locale } from "@/lib/i18n/locale";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, LOCALE_NAME, LOCALE_SHORT, type Locale } from "@/lib/i18n/locale";
 import { t } from "@/lib/i18n/ui";
 
 // 전역 언어 상태. localStorage가 아니라 쿠키에 저장해 서버 컴포넌트도 같은 값을 읽는다.
@@ -10,44 +10,11 @@ import { t } from "@/lib/i18n/ui";
 type Ctx = { locale: Locale; setLocale: (v: Locale) => void; toggle: () => void };
 const LocaleCtx = createContext<Ctx>({ locale: DEFAULT_LOCALE, setLocale: () => {}, toggle: () => {} });
 
-function readCookieRaw(): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  return document.cookie.match(new RegExp(`(?:^|; )${LOCALE_COOKIE}=([^;]*)`))?.[1];
-}
-function readCookie(): Locale {
-  const v = readCookieRaw();
-  return isLocale(v) ? v : DEFAULT_LOCALE;
-}
-/** 브라우저 언어로 첫 로케일 추정(쿠키 없을 때). 몽골어·영어면 그 언어, 아니면 한국어. */
-function detectLocale(): Locale {
-  if (typeof navigator === "undefined") return DEFAULT_LOCALE;
-  const langs = [navigator.language, ...(navigator.languages ?? [])].map((l) => (l || "").toLowerCase());
-  if (langs.some((l) => l.startsWith("mn"))) return "mn";
-  if (langs.some((l) => l.startsWith("en"))) return "en";
-  return "ko";
-}
-
-export function LocaleProvider({ children }: { children: React.ReactNode }) {
+export function LocaleProvider({ initialLocale, children }: { initialLocale: Locale; children: React.ReactNode }) {
   const router = useRouter();
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
-
-  useEffect(() => {
-    // 쿠키가 있으면 그 값, 없으면 브라우저 언어로 첫 추정.
-    const saved = readCookieRaw();
-    if (isLocale(saved)) {
-      setLocaleState(saved);
-      document.documentElement.lang = saved;
-      return;
-    }
-    const guess = detectLocale();
-    setLocaleState(guess);
-    document.documentElement.lang = guess;
-    // 추정이 한국어가 아니면 쿠키 저장 + 서버 본문도 그 언어로 다시 렌더.
-    if (guess !== DEFAULT_LOCALE) {
-      try { document.cookie = `${LOCALE_COOKIE}=${guess}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`; } catch { /* ignore */ }
-      router.refresh();
-    }
-  }, [router]);
+  // 서버(app/layout.tsx의 getLocale: 쿠키 → Accept-Language)가 정한 값으로 시작한다.
+  // 클라이언트에서 따로 추정해 바꾸면 Suspense 안의 헤더가 늦게 하이드레이션될 때 서버 HTML과 어긋난다(React #418).
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   const apply = useCallback((v: Locale) => {
     setLocaleState(v);

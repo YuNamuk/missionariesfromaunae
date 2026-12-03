@@ -15,7 +15,7 @@
 - **A4** `[ask]` **P1** 배경 지도 타일 공급자 교체 — CARTO가 키 없는 무료 raster 타일 제공을 중단(모든 줌에서 `API KEY REQUIRED` 워터마크 PNG를 HTTP 200으로 응답)해 초기 커밋 이래 쓰던 Voyager 배경이 사망. 키 불필요·영문 지명 표기인 Esri 라이트 그레이 캔버스(Base+Reference 2겹)로 교체. 재발 탐지를 위해 health-check에 타일 내용 크기 점검(`--tiles`) 추가. 상태: `완료`(2026-10-14)
 
 - **A5** `[auto]` **P1** 빌드 전 번역 내보내기(`scripts/export-ui.ts`·`export-names.ts`)가 DB 오류를 무시하고 빈 파일을 씀 — supabase-js는 throw하지 않고 `{error}`를 돌려줘서 기존 catch가 동작하지 않았다. Vercel 빌드 중 DB가 잠깐만 끊겨도 운영 번역 전체가 사라질 수 있었다. 오류 시 throw → 기존 파일 유지로 수정. 클라우드 세션의 Node fetch 프록시(`NODE_USE_ENV_PROXY`)는 세션 시작 훅에 추가. 상태: `완료`(2026-12-03)
-- **A6** `[ask]` **P2** 영어 브라우저로 처음 방문(로케일 쿠키 없음)하면 모든 페이지에서 React #418(하이드레이션 텍스트 불일치) 발생. 한국어 브라우저에서는 없음. 화면은 복구되지만 첫 렌더가 버려진다. 원인 후보: `components/locale-mode.tsx`의 브라우저 언어 감지와 서버 `getLocale()`(쿠키 없으면 ko)의 첫 렌더 차이. 상태: `제안`
+- **A6** `[ask]` **P2** 영어·몽골어 사용자(또는 언어 쿠키 en/mn)에게 모든 페이지에서 React #418(하이드레이션 텍스트 불일치). 원인: `LocaleProvider`가 항상 ko로 시작한 뒤 effect에서 쿠키·브라우저 언어로 바꿨고, Suspense 안의 `SiteHeader`가 그 뒤에 하이드레이션되며 서버 HTML(ko)과 어긋남. 수정: 첫 방문 언어를 서버 `getLocale()`(쿠키 → Accept-Language 선호 순서)에서 정해 `initialLocale`로 넘기고 클라이언트 추정·자동 `router.refresh()` 제거. 판정 규칙도 "목록에 en이 있으면 영어"에서 "선호 순서상 첫 지원 언어"로 바뀜(한국어 크롬 기본값 `ko,…,en`에서 영어로 뜨던 문제). 상태: `완료`(2026-12-03)
 - **A7** `[ask]` **P2** DB 번역과 커밋된 `lib/data/i18n-names.ts`가 어긋남(2026-12-03 확인: DB에만 있는 영문명 anniebaird·corfe·trollope·jones 등). 운영은 Vercel prebuild가 DB에서 다시 뽑으므로 영향 없음. 다만 몽골어 일부가 검수 전으로 보임(소문자 `гил сонжу`, 한글 섞인 `안애리 (Энни Бэйрд)`). 몽골어 검수 후 export를 커밋. 상태: `제안`
 - **A8** `[ask]` **P3** 인물 상세의 대표 인용 아래 출처 줄이 인용문 전체를 반복함(예: 언더우드 — `— "We have seen His Church…" — Horace G. Underwood, The Call of Korea (1908)`). 출처만 남기도록 데이터 또는 렌더 정리. 상태: `제안`
 

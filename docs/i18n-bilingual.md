@@ -12,8 +12,9 @@
 - `lib/i18n/locale.ts` — `Locale="ko"|"en"`, `LOCALE_COOKIE="locale"`, `DEFAULT_LOCALE="ko"`, `isLocale`, `pick(locale,ko,en)`(영어 비면 한국어 폴백).
 - `lib/i18n/server.ts`(server-only) — `getLocale()` = cookies()에서 읽음. **이 함수를 쓰는 페이지만 동적 렌더로 전환**(블래스트 반경 최소화 — layout에서 cookies() 호출 금지! 그러면 전 라우트가 동적이 됨).
 - `lib/i18n/ui.ts` — UI 골격 문자열 사전 `t(locale,key)`. 헤더 nav·둘러보기 카드 제목 등. 누락 키는 한국어 폴백.
-- `components/locale-mode.tsx`(client) — `LocaleProvider`(쿠키 읽어 초기화, `document.documentElement.lang` 동기화), `useLocale()`, `LocaleToggle`(쿠키 set + `router.refresh()`로 서버 본문 재렌더). color-mode.tsx와 같은 패턴이나 **쿠키**(서버가 읽어야 하므로 localStorage 아님).
-- `app/layout.tsx` — `<LocaleProvider>`로 감쌈(쿠키 read 안 함).
+- `components/locale-mode.tsx`(client) — `LocaleProvider`(서버가 정한 `initialLocale`로 시작. 클라이언트에서 언어를 추정하지 않는다 — 2026-12-03 하이드레이션 오류 #418 수정), `useLocale()`, `LocaleToggle`(쿠키 set + `router.refresh()`로 서버 본문 재렌더). color-mode.tsx와 같은 패턴이나 **쿠키**(서버가 읽어야 하므로 localStorage 아님).
+- `app/layout.tsx` — `getLocale()`로 로케일을 정해 `<html lang>`과 `<LocaleProvider initialLocale>`에 넘긴다.
+- `lib/i18n/server.ts` `getLocale()` — 쿠키 → 없으면 `Accept-Language`(`localeFromAcceptLanguage`: 선호 순서대로 처음 지원되는 언어, 없으면 ko). 첫 방문 언어 판정은 여기 한 곳뿐이다. 클라이언트(`navigator.language`)에서 따로 판정하면 Suspense 안의 헤더가 늦게 하이드레이션될 때 서버 HTML과 어긋난다.
 
 **서사 본문 영어화 패턴(품질 핵심)**: 링크(`<Link>`)가 박힌 문단은 어순(SOV↔SVO) 때문에 문자열 치환 불가 → **로케일별 JSX 분기**(`{en ? <>…</> : <>…</>}`). 레이아웃·스타일은 공유, 텍스트만 분기. 단순 텍스트 블록(히어로·제목 등)은 `*_COPY_EN`(예: `STORY_COPY_EN` in `lib/data/page-copy.ts`) 기본값 + 관리자 오버레이(`mergeCopy`).
 
@@ -50,4 +51,4 @@
 - **prebuild**(package.json `prebuild: npm run i18n:export || true`): 빌드마다 `scripts/export-ui.ts`+`scripts/export-names.ts`가 DB의 UI/라벨/이름 번역을 정적 파일(overrides.ts·i18n-names.ts)로 자동 재생성. env 없거나 실패 시 안전 건너뜀(기존 파일 유지). **수동 export 불필요**.
 - **GitHub 연결**: 2026-06-30 사용자가 Vercel↔GitHub 연결. repo=`YuNamuk/missionariesfromaunae`, 로컬 remote `origin` 설정·main 푸시 완료. **이제 배포는 `git push origin main`** → Vercel 자동 빌드(prebuild 포함). (vercel --prod도 가능하나 git push가 정식)
 - **재배포 버튼**: /admin 번역 관리 상단 '사이트에 적용(재배포)'(super) → `/api/admin/redeploy` → `VERCEL_DEPLOY_HOOK_URL`(Vercel env, Deploy Hook `admin-redeploy`/main) 호출 → 리빌드 → prebuild가 DB 번역 반영. 메뉴·라벨·이름 수정 후 이 버튼이면 끝.
-- **미적용**: page metadata 타이틀/설명(브라우저 탭, 선택), `<html lang>`(클라가 documentElement.lang 교정), network-graph(미사용). 품질: 영어 다듬음, **몽골어 자동 1차(원어민 검수 권장)** → /admin 언어별 편집으로 교정.
+- **미적용**: page metadata 타이틀/설명(브라우저 탭, 선택), `<html lang>`은 서버에서 정함(위 getLocale), network-graph(미사용). 품질: 영어 다듬음, **몽골어 자동 1차(원어민 검수 권장)** → /admin 언어별 편집으로 교정.

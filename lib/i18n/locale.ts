@@ -9,6 +9,26 @@ export const LOCALE_COOKIE = "locale";
 
 export const isLocale = (v: unknown): v is Locale => v === "ko" || v === "en" || v === "mn";
 
+/** 쿠키가 없을 때 첫 로케일: Accept-Language를 선호 순서대로 보고 처음 지원되는 언어. 없으면 한국어.
+ *  순서를 지킨다 — 한국어 크롬은 `ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7`을 보내므로 "en이 있으면 영어"로 하면 한국어 사용자가 영어를 받는다. */
+export function localeFromAcceptLanguage(header: string | null | undefined): Locale {
+  if (!header) return DEFAULT_LOCALE;
+  const prefs = header
+    .split(",")
+    .map((part, i) => {
+      const [tag, ...params] = part.trim().toLowerCase().split(";");
+      const q = Number(params.find((x) => x.trim().startsWith("q="))?.split("=")[1] ?? 1);
+      return { tag, q: Number.isFinite(q) ? q : 0, i };
+    })
+    .filter((x) => x.tag && x.q > 0)
+    .sort((a, b) => b.q - a.q || a.i - b.i);
+  for (const { tag } of prefs) {
+    const base = tag.split("-")[0];
+    if (isLocale(base)) return base;
+  }
+  return DEFAULT_LOCALE;
+}
+
 /** 언어 자기 이름(토글 표시용). */
 export const LOCALE_NAME: Record<Locale, string> = { ko: "한국어", en: "English", mn: "Монгол" };
 /** 헤더 토글용 짧은 라벨. */
