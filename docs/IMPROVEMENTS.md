@@ -3,7 +3,7 @@
 각 항목: **[위험도]** `auto`(명백히 안전 → 자동 진행 가능) · `ask`(판단 필요 → 승인 후) · **우선순위** P1>P2>P3 · 상태 `제안|승인|진행|완료|보류`.
 자율 루프는 `auto`+승인된 항목만 실행하고, `ask`는 여기 문서로 제안만 한다. 사람이 상태를 `승인`으로 바꾸면 다음 사이클에 진행.
 
-> 갱신: 2026-12-03 (클라우드 세션 전환 · 배포 점검)
+> 갱신: 2026-12-05 (API·속도·인터페이스 점검, Claude·Codex 교차 검토 → E절)
 
 ---
 
@@ -39,6 +39,30 @@
 - **D2** `[ask]` **P2** 모바일 반응형 점검·보정(현재 데스크톱 위주). 상태: `완료`(2026-06-30) — 햄버거 메뉴·지도 하단 시트·지도↔상세 전환
 - **D3** `[ask]` **P3** 키보드/스크린리더 접근성(마커·드롭다운 focus 관리). 상태: `제안`
 - **D4** `[ask]` **P3** 마커 클러스터링(인물·유적 늘면 밀집 완화). 상태: `제안`
+
+---
+
+## E. 2026-12-05 사이트 점검 (Claude 실측 + Codex 정적 검토 교차)
+범위: 운영 API 7개, 초기 설정과의 차이, 속도, 인터페이스. "확인"=운영·코드에서 재현, "추정"=미계측. 모두 상태 `제안`.
+
+**보안·개인정보**
+- **E1** `[ask]` **P1** 관리자 명단 공개 노출 — 확인. `app_settings`에 `public read using(true)`(db/schema.sql) 정책이 있어, 브라우저에 공개된 anon 키로 `roles`(이메일 11)·`admins`(2)·`role_names`(이름+이메일 1)를 누구나 읽을 수 있다. `review`·`wd_candidates`도 공개. 대응: 공개 콘텐츠 키만 허용하는 RLS로 교체(스키마 변경 → 승인 필요), 관리자 화면(`app/admin/page.tsx`가 전체 키를 브라우저에서 읽음)은 서버 경로로.
+- **E2** `[ask]` **P1** `power` → `super` 권한 상승 — 코드 확인. `/api/admin/save` 범용 settings 분기는 `isCoreKey`(연도·용어)만 막아 power가 `roles`·`admins` 키를 써서 스스로 super가 될 수 있다. 대응: 권한 키는 전용 super 경로에서만, 제안 승인에도 같은 목록 적용.
+- **E3** `[ask]` **P1** `/api/ingest` 열림 — 확인. 운영에 `INGEST_TOKEN`이 없어 토큰 없이 400(검증 단계)까지 진입 = 익명으로 서버가 임의 URL을 가져오게 할 수 있다(목적지·리다이렉트 제한 없음). 저장소 안에 결과(`ingestion_candidates`, 0행)를 쓰는 화면도 없다. 대응: 토큰 없으면 차단, 이후 `lib/crawler/*` 존치 결정(현재 우선 지시 3번과 연결).
+- **E4** `[ask]` **P2** 업로드·AI 분석 권한이 레거시 `admins`(2명)만 봄 — 코드 확인. `roles` 체계(docs/rbac-roles.md)와 어긋나 roles 관리자는 거절, 레거시 명단은 강등 후에도 통과. 대응: 두 라우트를 `authRole()`로.
+- **E5** `[ask]` **P2** 관리자 편집값이 HTML에 그대로 삽입 — 코드 확인. 지도 라벨(`components/map/atlas-icons.ts` `labelHtml`·이름)과 인물 JSON-LD(`</script>` 미이스케이프). 관리자 신뢰 전제라 위험은 중간. 대응: 이스케이프.
+
+**인터페이스**
+- **E6** `[auto]` **P1** 모바일에서 `/cemetery`·`/history` 페이지 전체 오류 — 운영 확인(iPhone 13 크기, "This page couldn't load"). Leaflet `Invalid LatLng (NaN, NaN)`: 좁은 화면에서 패널이 지도를 `display:none`으로 숨긴 상태(크기 0)에서 `FitToSelection`이 `flyToBounds` 호출. 대응: 지도 크기 0이면 맞춤을 미루고 `resize` 후 실행. 함께 JS(760px)·CSS(820px) 기준 폭 불일치 정리(Codex).
+- **E7** `[ask]` **P3** 접근성 — 둘러보기·언어 선택 키보드/Escape/`aria-expanded`, 지도 초점 외곽선 제거, 관리자 입력 라벨 연결(Codex 코드 확인). 관리자 `post()` 실패 시 저장 중 상태로 멈춤 가능, YouTube 로드 실패 시 검은 화면(추정).
+
+**속도**
+- **E8** `[ask]` **P2** 대부분 페이지 TTFB 1.5–2.8초(운영 실측). 전 페이지 동적 렌더 + 순차·중복 DB 조회(Codex 집계: 인물 상세 ko 4·en/mn 9회, 인터뷰 상세 9/13회). Vercel 함수 리전 iad1 vs Supabase 리전(추정 서울) 왕복도 원인 후보. 대응: 함수 리전 `icn1`, 조회 병렬화·공유, 공개 데이터 캐시. C2(홈 ISR 300초)는 현재 `force-dynamic`으로 바뀌어 기록과 다름.
+- **E9** `[ask]` **P2** 이미지 — `/dictionary` 약 5MB, `/research` 약 2MB 전송(실측). `public/` 142MB 중 `research-img`의 ` 2.jpg` 52개 83MB(중복 여부 미확인). 현재 우선 지시 1번(Storage 이전)과 함께 썸네일·크기 예약.
+
+**초기 설정과 달라진 점(문서 정리)**
+- **E10** `[auto]` **P3** `.env.example`에 `NEXT_PUBLIC_SITE_URL`·`GEMINI_IMAGE_MODEL`·`ANALYSIS_MODEL` 없음. `SETUP.md`는 초기(인물 11·장소 8, DB 우선) 기준이고 시드 재실행이 안전하다고 적었으나 실제로는 덮어쓰기·삭제 후 재삽입. CLAUDE.md 키 목록에 `stats.daily`·`role_names`·`term.*`·`year_min/max`·`topic.*`·`content.page.*`·`meta.featured` 빠짐. DB `people` 38행 vs 사이트 59명. A1 "외부 사진 0"과 달리 `heritage.ts` 21·`cemetery.ts` 5개 사진이 위키미디어 직링크. 클라우드 환경에 `ANTHROPIC_API_KEY` 비어 있어 `translate.ts` 실행 불가(운영 키·기본 모델 `claude-sonnet-4-6` 유효성 미확인).
+- 검증 못 한 것(네트워크 차단): Esri 타일, 포털 비콘, YouTube, 웹폰트 실제 응답.
 
 ---
 
@@ -88,3 +112,4 @@
 - 2026-10-06: A4 완료 — 배경 지도 복구. CARTO Voyager가 키 없는 무료 타일을 중단해 지도 배경이 워터마크로 깨져 있었음(상태코드는 200이라 모니터링에 안 잡힘). Esri `Canvas/World_Light_Gray_Base` + `Canvas/World_Light_Gray_Reference` 2겹으로 교체 — 키 불필요, 지명이 영문으로 통일됨. 실타일이 z13까지라 `maxNativeZoom=13`(그 위는 확대 렌더)으로 `Map data not yet available` 회색판 노출 방지. 경위: CARTO 사망 후 응급조치로 OSM 표준 타일이 들어왔으나(`c47a3cf`, 판 #4105) OSM은 지명을 `name` 태그 그대로 그려 한자·가나·한글이 섞여 나왔다. 이 커밋이 그 위에 얹혀 영문 표기로 통일한다.
 - 2026-10-14: A4 배포 — 10/06 작업분을 커밋·배포. 그사이 포털이 같은 줄을 OSM 타일로 바꿔 푸시해 두어(`c47a3cf`, 판 #4105) 리베이스로 그 위에 얹었다. 더불어 `scripts/health-check.ts`에 배경 지도 타일 점검 추가: `npm run health -- --tiles`(또는 `--links`에 포함). 상태코드·content-type만으로는 이번 장애를 못 잡으므로(죽은 CARTO가 200 + image/png 로 2,049B 워터마크 응답) **내용 크기 하한**까지 본다. 역검증 완료 — 같은 규칙으로 CARTO는 `탐지`, Esri는 `통과`.
 - 2026-12-03: 로컬 개발을 마치고 Claude 클라우드 세션으로 전환. 로컬 메모를 `docs/`로 이관(끊긴 위키링크 해소), 세션 시작 훅 추가. 확인된 문제: `npm run lint`가 ESLint 설정 오류(circular structure)로 실행되지 않음 — 상태: `제안`.
+- 2026-12-05: 사이트 점검(Claude 운영 실측 + Codex 정적 검토). 결과는 E절. 즉시 대응 후보: E1 명단 노출·E6 모바일 묘역/역사 지도 오류·E3 ingest 차단·E2 권한 상승.
