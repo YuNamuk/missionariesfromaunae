@@ -74,6 +74,8 @@ export default async function RootLayout({
             </MapSettingsProvider>
           </ColorModeProvider>
         </LocaleProvider>
+        {/* 드리미 포털 방문 신호(포털 앱 9) — 로그인 없는 방문까지 포털이 센다. main 에 바로 올리는 앱이라 포털이 넣어 주지 않으므로 코드에 둔다. 디자인을 바꿔도 지우지 않는다. */}
+        <script async src="https://stu.dreamyedu.net/api/platform/beacon/script?app=9" />
       </body>
     </html>
   );

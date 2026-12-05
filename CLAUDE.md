@@ -27,3 +27,6 @@ Next.js 16 + Supabase + Vercel. 데이터는 `lib/data/*`(정적 시드)가 기�
 1. `public/` 이미지 142MB → Supabase Storage 이전(`portraits` 버킷 프로비저닝 완료).
 2. 잔여 18명 프로필 서술(`lib/data/profiles.ts`).
 3. `lib/crawler/*`+`/api/ingest` 죽은 코드 여부 결정(제안만, 삭제는 승인 후).
+
+## 지우지 않는 줄
+- `app/layout.tsx` 의 드리미 포털 방문 신호(`stu.dreamyedu.net/api/platform/beacon/script?app=9`)는 포털 앱 둘러보기의 방문·조회수 원천이다. 레이아웃을 갈아엎어도 남긴다(2026-12-05).
