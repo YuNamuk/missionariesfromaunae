@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/db/supabase";
+import { isReservedSetting } from "@/lib/db/settings-scope";
 import { authRole } from "@/lib/db/admin-auth";
 import { atLeast, isEmail, isRole, type Role } from "@/lib/data/roles";
 import { isProposableSettingKey, type Proposal } from "@/lib/data/proposals";
@@ -27,6 +28,7 @@ async function applyChange(db: SupabaseClient, body: EditBody): Promise<void> {
     const { error } = await db.from("people").update(update).eq("id", body.person.id);
     if (error) throw error;
   } else if (body.kind === "settings" && body.settings) {
+    if (Object.keys(body.settings).some(isReservedSetting)) throw new Error("이 설정은 여기서 바꿀 수 없습니다.");
     const rows = Object.entries(body.settings).map(([key, value]) => ({ key, value }));
     const { error } = await db.from("app_settings").upsert(rows, { onConflict: "key" });
     if (error) throw error;
@@ -109,6 +111,10 @@ export async function POST(req: Request) {
     // ── 콘텐츠 편집(person/settings) ──
     if (body.kind === "person" || body.kind === "settings") {
       const isSettings = body.kind === "settings";
+      // 권한 명단·제안·방문 집계는 범용 저장으로 쓸 수 없다(전용 경로만) — power의 자기 승격 차단.
+      if (isSettings && Object.keys(body.settings ?? {}).some(isReservedSetting)) {
+        return NextResponse.json({ error: "이 설정은 여기서 바꿀 수 없습니다." }, { status: 403 });
+      }
       // 콘텐츠 관리자: 허용 범위만 '제안'으로 적재(즉시 반영 아님).
       if (role === "content") {
         if (isSettings) {

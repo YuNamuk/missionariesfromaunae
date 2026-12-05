@@ -101,15 +101,19 @@ export default function AdminPage() {
   }, [sb]);
 
   const loadData = useCallback(async () => {
+    // 설정은 비공개 키(명단·제안·운영 큐)가 섞여 있어 익명 읽기가 아니라 서버 경로(역할 확인)로 받는다.
+    const token = (await sb.auth.getSession()).data.session?.access_token;
     const [p, pl, st] = await Promise.all([
       sb.from("people").select("id,name,name_en,life,org,role,summary,photo,wiki,burial_place_id,active_periods").order("arrival_year"),
       sb.from("places").select("id,name"),
-      sb.from("app_settings").select("key,value"),
+      fetch("/api/admin/settings", { headers: { authorization: `Bearer ${token}` }, cache: "no-store" })
+        .then(async (r) => (r.ok ? ((await r.json()).settings as Record<string, unknown>) : null))
+        .catch(() => null),
     ]);
     setPeople((p.data as PersonRow[]) ?? []);
     setPlaces((pl.data as PlaceRow[]) ?? []);
-    const s: Record<string, unknown> = {};
-    for (const r of (st.data ?? []) as { key: string; value: unknown }[]) s[r.key] = r.value;
+    if (!st) setMsg("설정을 불러오지 못했습니다. 새로고침해 주세요.");
+    const s: Record<string, unknown> = st ?? {};
     setSettings(s);
     const legacyAdmins = Array.isArray(s.admins) ? (s.admins as string[]) : [];
     // 역할 맵: 레거시 admins(→전체) 위에 roles 맵을 덮는다.
@@ -281,7 +285,9 @@ export default function AdminPage() {
 
   async function saveSettings() {
     setSaving(true); setMsg("");
-    const err = await post({ kind: "settings", settings });
+    // 설정 탭이 고치는 키(연도·용어)만 보낸다 — 전체를 되쓰면 다른 탭의 최신 값과 비공개 키까지 덮어쓴다.
+    const own = Object.fromEntries(Object.entries(settings).filter(([k]) => k === "year_min" || k === "year_max" || k.startsWith("term.")));
+    const err = await post({ kind: "settings", settings: own });
     setSaving(false);
     setMsg(err ? "저장 실패: " + err : "✓ 설정 저장됨");
   }

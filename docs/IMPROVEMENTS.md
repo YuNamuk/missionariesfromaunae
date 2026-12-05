@@ -46,8 +46,8 @@
 범위: 운영 API 7개, 초기 설정과의 차이, 속도, 인터페이스. "확인"=운영·코드에서 재현, "추정"=미계측. 모두 상태 `제안`.
 
 **보안·개인정보**
-- **E1** `[ask]` **P1** 관리자 명단 공개 노출 — 확인. `app_settings`에 `public read using(true)`(db/schema.sql) 정책이 있어, 브라우저에 공개된 anon 키로 `roles`(이메일 11)·`admins`(2)·`role_names`(이름+이메일 1)를 누구나 읽을 수 있다. `review`·`wd_candidates`도 공개. 대응: 공개 콘텐츠 키만 허용하는 RLS로 교체(스키마 변경 → 승인 필요), 관리자 화면(`app/admin/page.tsx`가 전체 키를 브라우저에서 읽음)은 서버 경로로.
-- **E2** `[ask]` **P1** `power` → `super` 권한 상승 — 코드 확인. `/api/admin/save` 범용 settings 분기는 `isCoreKey`(연도·용어)만 막아 power가 `roles`·`admins` 키를 써서 스스로 super가 될 수 있다. 대응: 권한 키는 전용 super 경로에서만, 제안 승인에도 같은 목록 적용.
+- **E1** `[ask]` **P1** 상태: `진행`(2026-12-05) — 코드 배포 완료, DB 정책 SQL(`db/migrations/2026-12-05-app-settings-public-read.sql`) 실행 대기. 관리자 명단 공개 노출 — 확인. `app_settings`에 `public read using(true)`(db/schema.sql) 정책이 있어, 브라우저에 공개된 anon 키로 `roles`(이메일 11)·`admins`(2)·`role_names`(이름+이메일 1)를 누구나 읽을 수 있다. `review`·`wd_candidates`도 공개. 대응: 공개 콘텐츠 키만 허용하는 RLS로 교체(스키마 변경 → 승인 필요), 관리자 화면(`app/admin/page.tsx`가 전체 키를 브라우저에서 읽음)은 서버 경로로.
+- **E2** `[ask]` **P1** 상태: `완료`(2026-12-05, E1과 함께 — 범용 저장에서 `roles`·`admins`·`role_names`·`proposals`·`stats.daily` 거부, 제안 승인 경로도 동일; 설정 탭은 전체 대신 연도·용어 키만 저장) `power` → `super` 권한 상승 — 코드 확인. `/api/admin/save` 범용 settings 분기는 `isCoreKey`(연도·용어)만 막아 power가 `roles`·`admins` 키를 써서 스스로 super가 될 수 있다. 대응: 권한 키는 전용 super 경로에서만, 제안 승인에도 같은 목록 적용.
 - **E3** `[ask]` **P1** `/api/ingest` 열림 — 확인. 운영에 `INGEST_TOKEN`이 없어 토큰 없이 400(검증 단계)까지 진입 = 익명으로 서버가 임의 URL을 가져오게 할 수 있다(목적지·리다이렉트 제한 없음). 저장소 안에 결과(`ingestion_candidates`, 0행)를 쓰는 화면도 없다. 대응: 토큰 없으면 차단, 이후 `lib/crawler/*` 존치 결정(현재 우선 지시 3번과 연결).
 - **E4** `[ask]` **P2** 업로드·AI 분석 권한이 레거시 `admins`(2명)만 봄 — 코드 확인. `roles` 체계(docs/rbac-roles.md)와 어긋나 roles 관리자는 거절, 레거시 명단은 강등 후에도 통과. 대응: 두 라우트를 `authRole()`로.
 - **E5** `[ask]` **P2** 관리자 편집값이 HTML에 그대로 삽입 — 코드 확인. 지도 라벨(`components/map/atlas-icons.ts` `labelHtml`·이름)과 인물 JSON-LD(`</script>` 미이스케이프). 관리자 신뢰 전제라 위험은 중간. 대응: 이스케이프.
@@ -113,3 +113,4 @@
 - 2026-10-14: A4 배포 — 10/06 작업분을 커밋·배포. 그사이 포털이 같은 줄을 OSM 타일로 바꿔 푸시해 두어(`c47a3cf`, 판 #4105) 리베이스로 그 위에 얹었다. 더불어 `scripts/health-check.ts`에 배경 지도 타일 점검 추가: `npm run health -- --tiles`(또는 `--links`에 포함). 상태코드·content-type만으로는 이번 장애를 못 잡으므로(죽은 CARTO가 200 + image/png 로 2,049B 워터마크 응답) **내용 크기 하한**까지 본다. 역검증 완료 — 같은 규칙으로 CARTO는 `탐지`, Esri는 `통과`.
 - 2026-12-03: 로컬 개발을 마치고 Claude 클라우드 세션으로 전환. 로컬 메모를 `docs/`로 이관(끊긴 위키링크 해소), 세션 시작 훅 추가. 확인된 문제: `npm run lint`가 ESLint 설정 오류(circular structure)로 실행되지 않음 — 상태: `제안`.
 - 2026-12-05: 사이트 점검(Claude 운영 실측 + Codex 정적 검토). 결과는 E절. 즉시 대응 후보: E1 명단 노출·E6 모바일 묘역/역사 지도 오류·E3 ingest 차단·E2 권한 상승.
+- 2026-12-05: E1 1단계 — 관리자 화면 설정 조회를 서버 API(`/api/admin/settings`, 역할 확인·명단은 super만)로 이전, 공개 범위 목록 `lib/db/settings-scope.ts` 신설, E2 차단. 2단계(DB 정책 교체)는 Supabase SQL Editor에서 실행 필요.

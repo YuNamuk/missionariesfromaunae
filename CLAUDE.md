@@ -16,6 +16,7 @@ Next.js 16 + Supabase + Vercel. 데이터는 `lib/data/*`(정적 시드)가 기�
 
 ## app_settings 키 규약
 `content.person.<id>` · `interview.videos` · `interview.content.<pid>` · `column.<id>` · `i18n.<locale>.<key>` · `roles`/`admins` · `proposals` · `devreq` · `rework` · `review` · `wd_candidates`. 새 키 패턴 추가 시 이 목록 갱신.
+공개 범위: 익명 읽기는 `lib/db/settings-scope.ts`의 공개 목록만(= `db/schema.sql` 정책). 목록 밖 키는 비공개 — 명단·제안·운영 큐는 서버 API(`/api/admin/settings`)로만 읽는다. 공개할 새 키는 두 곳을 함께 고친다.
 
 ## 작업별 문서
 코드 주석의 `[[이름]]`은 `docs/이름.md`를 가리킨다.

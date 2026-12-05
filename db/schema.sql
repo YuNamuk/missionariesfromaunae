@@ -151,11 +151,19 @@ do $$
 declare t text;
 begin
   foreach t in array array['sources','places','place_subsites','people',
-    'timeline_events','relationships','resources','person_resources','app_settings']
+    'timeline_events','relationships','resources','person_resources']
   loop
     execute format(
       'drop policy if exists "public read" on %I; create policy "public read" on %I for select using (true);',
       t, t);
   end loop;
 end $$;
+-- app_settings: 공개 콘텐츠 키만 익명 읽기. 명단(roles·admins·role_names)·제안·운영 큐·방문 집계는 비공개
+-- (service role = 서버 API만). 목록은 lib/db/settings-scope.ts 와 같아야 한다. 2026-12-05 (IMPROVEMENTS E1)
+drop policy if exists "public read" on app_settings;
+create policy "public read" on app_settings for select using (
+  key like 'i18n.%' or key like 'content.%' or key like 'column.%' or key like 'interview.%'
+  or key like 'topic.%' or key like 'term.%' or key like 'meta.%'
+  or key in ('year_min', 'year_max', 'review')
+);
 -- ingestion_candidates intentionally has NO public policy (review queue is private).
