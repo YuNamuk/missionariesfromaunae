@@ -50,7 +50,7 @@
 - **E2** `[ask]` **P1** 상태: `완료`(2026-12-05, E1과 함께 — 범용 저장에서 `roles`·`admins`·`role_names`·`proposals`·`stats.daily` 거부, 제안 승인 경로도 동일; 설정 탭은 전체 대신 연도·용어 키만 저장) `power` → `super` 권한 상승 — 코드 확인. `/api/admin/save` 범용 settings 분기는 `isCoreKey`(연도·용어)만 막아 power가 `roles`·`admins` 키를 써서 스스로 super가 될 수 있다. 대응: 권한 키는 전용 super 경로에서만, 제안 승인에도 같은 목록 적용.
 - **E3** `[ask]` **P1** 상태: `완료`(2026-12-08) — `INGEST_TOKEN`이 없으면 404(`disabled`), 있으면 헤더 일치해야 통과. 크롤러 코드 존치·삭제는 여전히 우선 지시 3번(승인 후). `/api/ingest` 열림 — 확인. 운영에 `INGEST_TOKEN`이 없어 토큰 없이 400(검증 단계)까지 진입 = 익명으로 서버가 임의 URL을 가져오게 할 수 있다(목적지·리다이렉트 제한 없음). 저장소 안에 결과(`ingestion_candidates`, 0행)를 쓰는 화면도 없다. 대응: 토큰 없으면 차단, 이후 `lib/crawler/*` 존치 결정(현재 우선 지시 3번과 연결).
 - **E4** `[ask]` **P2** 상태: `완료`(2026-12-08) — 두 라우트 모두 `authRole()` + 파워 이상(업로드는 공개 사진을 즉시 바꾸고, 분석은 유료 호출이라). 업로드 id는 인물 id 모양만 허용(경로 조작 방지), 분석 `people` 배열 검사. 업로드·AI 분석 권한이 레거시 `admins`(2명)만 봄 — 코드 확인. `roles` 체계(docs/rbac-roles.md)와 어긋나 roles 관리자는 거절, 레거시 명단은 강등 후에도 통과. 대응: 두 라우트를 `authRole()`로.
-- **E5** `[ask]` **P2** 관리자 편집값이 HTML에 그대로 삽입 — 코드 확인. 지도 라벨(`components/map/atlas-icons.ts` `labelHtml`·이름)과 인물 JSON-LD(`</script>` 미이스케이프). 관리자 신뢰 전제라 위험은 중간. 대응: 이스케이프.
+- **E5** `[ask]` **P2** 상태: `완료`(2026-12-08) — 지도 divIcon 라벨·기호·화살표 라벨은 `escHtml`, 초상 CSS `url()`은 `cssUrl`(http(s)·사이트 경로만, 따옴표·괄호 등 퍼센트 인코딩; `components/map/atlas-icons.ts`), 인물 JSON-LD는 `<>&`·U+2028/9를 `\u` 이스케이프. 공격 문자열 시험 통과, 기존 사진 74개 모두 허용 규칙 통과(화면 변화 없음). 링크 href의 `javascript:`는 React 19가 차단. 관리자 편집값이 HTML에 그대로 삽입 — 코드 확인. 지도 라벨(`components/map/atlas-icons.ts` `labelHtml`·이름)과 인물 JSON-LD(`</script>` 미이스케이프). 관리자 신뢰 전제라 위험은 중간. 대응: 이스케이프.
 
 **인터페이스**
 - **E6** `[auto]` **P1** 상태: `완료`(2026-12-08) — `FitToSelection`이 지도 크기 0이면 맞춤을 미루고 `resize`로 크기가 생길 때 실행. 폰 판정 JS 760→820px(CSS와 통일). 모바일에서 `/cemetery`·`/history` 페이지 전체 오류 — 운영 확인(iPhone 13 크기, "This page couldn't load"). Leaflet `Invalid LatLng (NaN, NaN)`: 좁은 화면에서 패널이 지도를 `display:none`으로 숨긴 상태(크기 0)에서 `FitToSelection`이 `flyToBounds` 호출. 대응: 지도 크기 0이면 맞춤을 미루고 `resize` 후 실행. 함께 JS(760px)·CSS(820px) 기준 폭 불일치 정리(Codex).
@@ -116,3 +116,4 @@
 - 2026-12-05: E1 1단계 — 관리자 화면 설정 조회를 서버 API(`/api/admin/settings`, 역할 확인·명단은 super만)로 이전, 공개 범위 목록 `lib/db/settings-scope.ts` 신설, E2 차단. 2단계(DB 정책 교체)는 Supabase SQL Editor에서 실행 필요.
 - 2026-12-08: E1 완료 — DB 정책 적용 확인(익명 키로 명단 차단, 공개 페이지 3개 언어 정상). 이후 SQL 변경은 `db/migrations/` 커밋 → 운영 빌드 자동 적용(CLAUDE.md 「DB 바꾸기」).
 - 2026-12-08: E6(모바일 묘역·역사 지도 오류)·E3(ingest 기본 차단)·E4(업로드·분석 권한 통일) 완료. 폰 2종·800px·1280px에서 지도 5개 경로 오류 0, 폰에서 상세 → 지도로 돌아가기 후 맞춤 정상.
+- 2026-12-08: E5 완료 — 지도 마커 HTML·인물 JSON-LD 이스케이프. 운영과 로컬의 마커 수·사진·라벨 동일 확인.

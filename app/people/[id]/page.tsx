@@ -23,6 +23,10 @@ import { getLocale } from "@/lib/i18n/server";
 import { fetchPersonI18n, fetchAllPersonI18n, fetchPlacesI18n, fetchRelationsI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
 
+// <script> 안에 넣는 JSON — 편집된 글에 `</script>`가 있으면 태그를 닫고 빠져나간다. <·>·&·줄 구분자를 \u 이스케이프. (IMPROVEMENTS E5)
+const jsonLdHtml = (v: unknown) =>
+  JSON.stringify(v).replace(/[<>&\u2028\u2029]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+
 // 로케일 쿠키 + 관리자 오버레이를 반영하기 위해 요청별 동적 렌더.
 
 // 로케일별 콘텐츠(쿠키)라 빌드 시 정적 생성하지 않고 요청별로 렌더한다.
@@ -148,7 +152,7 @@ export default async function PersonPage({
 
   return (
     <div className="mx-auto max-w-4xl px-5 pb-24 pt-10 sm:px-7">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }} />
       <nav aria-label="위치" className="flex flex-wrap items-center gap-1.5 text-[13px] font-bold text-ink-400">
         <Link href="/" className="hover:text-sky-600">{T("지도", "Map", "Газрын зураг")}</Link>
         <span aria-hidden className="text-ink-300">›</span>

@@ -4,6 +4,17 @@ import L from "leaflet";
 import type { MapPerson, MapPlace } from "./types";
 import { colorSrc } from "@/lib/data/colorized";
 
+// Leaflet divIcon은 HTML 문자열이라 이름·라벨(관리자 편집·번역 값)을 그대로 넣으면 스크립트 삽입이 된다.
+// 텍스트는 escHtml, CSS url() 안의 사진 주소는 cssUrl을 거친다. (IMPROVEMENTS E5)
+const HTML_ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export const escHtml = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => HTML_ESC[c]);
+/** http(s) 또는 사이트 내부 경로만 허용하고, url('…')·style="…"을 깰 수 있는 문자는 퍼센트 인코딩. 그 밖은 null. */
+export function cssUrl(u?: string | null): string | null {
+  const t = (u ?? "").trim();
+  if (!/^(https?:\/\/|\/(?!\/))/i.test(t)) return null;
+  return t.replace(/['"()\\<>\s]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+}
+
 /* ── warm archival palette (scoped to the immersive map view) ── */
 export const C = {
   ink: "#251c14",
@@ -48,7 +59,7 @@ export function labelHtml(text: string, top: number, dark: boolean) {
   const bg = dark ? "rgba(50,35,21,.86)" : "rgba(255,250,237,.92)";
   const color = dark ? "#fff8ed" : "#3f2f21";
   const border = dark ? "none" : "1px solid rgba(73,48,22,.18)";
-  return `<div style="position:absolute;top:${top}px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${bg};color:${color};border:${border};border-radius:99px;padding:2px 7px;font-size:10.5px;font-weight:800;letter-spacing:-.01em;box-shadow:0 2px 6px rgba(46,28,14,.2);pointer-events:none;">${text}</div>`;
+  return `<div style="position:absolute;top:${top}px;left:50%;transform:translateX(-50%);white-space:nowrap;background:${bg};color:${color};border:${border};border-radius:99px;padding:2px 7px;font-size:10.5px;font-weight:800;letter-spacing:-.01em;box-shadow:0 2px 6px rgba(46,28,14,.2);pointer-events:none;">${escHtml(text)}</div>`;
 }
 
 export function placeIcon(p: MapPlace, sel: boolean, dim: boolean, scale = 1, labels = true) {
@@ -59,7 +70,7 @@ export function placeIcon(p: MapPlace, sel: boolean, dim: boolean, scale = 1, la
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="position:relative;width:${size}px;height:${size}px;opacity:${dim ? 0.4 : 1};transition:opacity .2s;">
-      <div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:${color};color:#fff8ec;font-size:${size * 0.46}px;font-weight:800;border:3px solid #fff8ec;box-shadow:0 5px 14px rgba(46,28,14,.4);${sel ? "outline:3px solid rgba(155,61,45,.4);outline-offset:2px;" : ""}">${p.glyph}</div>
+      <div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:50%;background:${color};color:#fff8ec;font-size:${size * 0.46}px;font-weight:800;border:3px solid #fff8ec;box-shadow:0 5px 14px rgba(46,28,14,.4);${sel ? "outline:3px solid rgba(155,61,45,.4);outline-offset:2px;" : ""}">${escHtml(p.glyph)}</div>
       ${labels ? labelHtml(p.name, size + 3, true) : ""}
     </div>`,
   });
@@ -69,7 +80,7 @@ export function personIcon(p: MapPerson, sel: boolean, opacity: number, related:
   const color = orgTint(p.org);
   const size = Math.round((sel ? 44 : related ? 36 : 30) * scale);
   const ring = sel ? "3px solid #9b3d2d" : related ? "2px solid #bf6b22" : `2px solid #fff8ec`;
-  const photoUrl = (colorPhoto && colorSrc(p.photo)) || p.photo;
+  const photoUrl = cssUrl((colorPhoto && colorSrc(p.photo)) || p.photo);
   const inner = photoUrl
     ? `background:#efe1c3 center/cover url('${photoUrl}');`
     : `background:${color};display:flex;align-items:center;justify-content:center;color:#fff8ec;font-size:${size * 0.42}px;font-weight:800;`;
@@ -78,7 +89,7 @@ export function personIcon(p: MapPerson, sel: boolean, opacity: number, related:
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="position:relative;width:${size}px;height:${size}px;opacity:${opacity};transition:opacity .2s;">
-      <div style="${inner}width:${size}px;height:${size}px;border-radius:50%;border:${ring};box-shadow:0 4px 11px rgba(46,28,14,.45);">${p.photo ? "" : p.glyph}</div>
+      <div style="${inner}width:${size}px;height:${size}px;border-radius:50%;border:${ring};box-shadow:0 4px 11px rgba(46,28,14,.45);">${photoUrl ? "" : escHtml(p.glyph)}</div>
       ${labels ? labelHtml(p.name, size + 3, false) : ""}
     </div>`,
   });
@@ -94,7 +105,7 @@ export function arrowIcon(angleDeg: number, color: string, label: string) {
       <div style="transform:rotate(${angleDeg}deg);width:21px;height:21px;display:flex;align-items:center;justify-content:center;background:${color};border-radius:8px;box-shadow:0 2px 7px rgba(46,28,14,.45);">
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff8ec" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l8 7-8 7"/></svg>
       </div>
-      ${label ? `<span style="background:rgba(40,26,14,.92);color:#fff8ec;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;">${label}</span>` : ""}
+      ${label ? `<span style="background:rgba(40,26,14,.92);color:#fff8ec;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;">${escHtml(label)}</span>` : ""}
     </div>`,
   });
 }

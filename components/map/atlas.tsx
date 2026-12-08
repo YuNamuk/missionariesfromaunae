@@ -12,7 +12,7 @@ import { regionOf, REGIONS, ERAS, erasOf, DENOM_LIST, ROLE_LIST, peakYear } from
 import { HERITAGE, type HeritageSite } from "@/lib/data/heritage";
 import { BURIED_EXTRA, BURIED_SOURCE, BURIED_TOTAL } from "@/lib/data/cemetery";
 import { PERSON_COORD } from "@/lib/data/person-coord";
-import { C, CAT_COLOR, orgTint, personLatLng, labelHtml, placeIcon, personIcon, arrowIcon, bearingDeg, distKm, clusterIcon } from "./atlas-icons";
+import { C, CAT_COLOR, orgTint, personLatLng, labelHtml, placeIcon, personIcon, arrowIcon, bearingDeg, distKm, clusterIcon, escHtml } from "./atlas-icons";
 import { useColorMode, Portrait } from "@/components/color-mode";
 import { useLocale } from "@/components/locale-mode";
 import { tl } from "@/lib/i18n/labels";
@@ -352,7 +352,7 @@ function heritageIcon(h: HeritageSite, sel: boolean, dim: boolean) {
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     html: `<div style="position:relative;width:${size}px;height:${size}px;opacity:${dim ? 0.32 : 1};transition:opacity .2s;">
-      <div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:7px;background:${color};color:#fff8ec;font-size:${size * 0.5}px;font-weight:800;border:2px solid #fff8ec;box-shadow:0 3px 9px rgba(46,28,14,.4);${sel ? "outline:3px solid rgba(122,74,158,.4);outline-offset:2px;" : ""}">${glyph}</div>
+      <div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:7px;background:${color};color:#fff8ec;font-size:${size * 0.5}px;font-weight:800;border:2px solid #fff8ec;box-shadow:0 3px 9px rgba(46,28,14,.4);${sel ? "outline:3px solid rgba(122,74,158,.4);outline-offset:2px;" : ""}">${escHtml(glyph)}</div>
       ${labelHtml(h.name, size + 2, false)}
     </div>`,
   });
