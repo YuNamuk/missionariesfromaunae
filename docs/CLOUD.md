@@ -52,3 +52,19 @@ NODE_USE_ENV_PROXY=1 npm run build
 - 이미지 압축에 쓰는 `sips`는 macOS 전용이다. 자세한 내용은 [portrait-colorize](portrait-colorize.md).
 - 로컬의 개인 설정(`~/.claude`)과 메모리는 넘어오지 않는다. 다음 세션에 남길 내용은 이 저장소의 `docs/`나 `CLAUDE.md`에 적는다.
 - 저장소가 **공개**다. 키, 이메일, 학생 정보, 비공개 문서 링크를 커밋하지 않는다.
+
+## DB 바꾸기 — SQL 자동 적용 (2026-12-08)
+
+관리자: 「Missionaries(cloud)에서 SQL 실행할 경우 **자동으로 반영되도록** 길을 만들어 두고」.
+
+- **SQL 은 `db/migrations/YYYY-MM-DD-이름.sql` 파일로 적어 main 에 올린다.** 운영 빌드의 `prebuild` 가
+  `scripts/db-migrate.mjs --build` 로 **아직 안 돌린 파일만** 적용한다. 대시보드 SQL Editor 에 붙여 넣지 않는다.
+- 지금 바로 돌리려면(배포 전 확인 등): `NODE_USE_ENV_PROXY=1 npm run db:migrate` — 세션에 이미 있는
+  `SUPABASE_SERVICE_ROLE_KEY` 로 돈다. 새 열쇠는 필요 없다. `--dry` 는 목록만.
+- 길의 몸통은 DB 함수 `public.apply_migration`(정의 `db/migrate-function.sql`) — **서비스 열쇠로만** 부를 수 있고,
+  적용 기록은 `public._migrations`(이름·체크섬).
+- ⚠ Preview(가지) 빌드는 적용하지 않는다 — 가지의 SQL 이 운영 DB 를 바꾸면 안 된다.
+- ⚠ 이미 적용한 파일을 고치면 막힌다 — 고칠 것은 새 파일로.
+- ⚠ 지우는 SQL(drop table·truncate·delete from 등)은 함수가 막는다. CLAUDE.md 3번대로 계획을 보고하고
+  **승인을 받은 뒤** 파일 이름 끝을 `.approved.sql` 로 한다.
+- ⚠ 적용이 실패하면 운영 빌드가 멈춘다(라이브는 그대로) — DB 가 안 바뀐 채 그것을 믿는 코드가 나가지 않게.

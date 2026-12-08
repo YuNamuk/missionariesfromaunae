@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "next dev",
     "i18n:export": "tsx scripts/export-ui.ts && tsx scripts/export-names.ts",
-    "prebuild": "npm run i18n:export || true",
+    "prebuild": "node scripts/db-migrate.mjs --build && (npm run i18n:export || true)",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "health": "tsx --env-file=.env.local scripts/health-check.ts"
+    "health": "tsx --env-file=.env.local scripts/health-check.ts",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
