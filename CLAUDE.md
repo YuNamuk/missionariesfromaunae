@@ -28,7 +28,7 @@ SQL 은 `db/migrations/YYYY-MM-DD-이름.sql` 로 커밋한다 — 운영 빌드
 - 다국어: `docs/i18n-bilingual.md` · 관리자 권한: `docs/rbac-roles.md`
 
 ## 현재 우선 지시사항
-1. `public/` 이미지 142MB → Supabase Storage 이전(`portraits` 버킷 프로비저닝 완료).
+1. `public/` 이미지 58MB(E9에서 중복 83MB 삭제, 화면 전송량은 빌드 썸네일로 해결) → Supabase Storage 이전 여부 재검토(`portraits` 버킷 프로비저닝 완료).
 2. 잔여 18명 프로필 서술(`lib/data/profiles.ts`).
 3. `lib/crawler/*`+`/api/ingest` 죽은 코드 여부 결정(제안만, 삭제는 승인 후).
 

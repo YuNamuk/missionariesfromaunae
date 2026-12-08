@@ -22,6 +22,7 @@ import { fetchPersonContent, fetchReview } from "@/lib/db/editable";
 import { getLocale } from "@/lib/i18n/server";
 import { fetchPersonI18n, fetchAllPersonI18n, fetchPlacesI18n, fetchRelationsI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
+import { thumb } from "@/lib/thumbs";
 
 // <script> 안에 넣는 JSON — 편집된 글에 `</script>`가 있으면 태그를 닫고 빠져나간다. <·>·&·줄 구분자를 \u 이스케이프. (IMPROVEMENTS E5)
 const jsonLdHtml = (v: unknown) =>
@@ -323,7 +324,7 @@ export default async function PersonPage({
       {personColumn && (
         <Link href={`/research/story/${personColumn.id}`} className="mt-9 flex items-center gap-4 overflow-hidden rounded-3xl border border-[#e4c9a3] p-4 transition-colors hover:border-[#bf6b22]" style={{ background: "rgba(191,107,34,.06)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={personColumn.hero.src} alt="" className="h-20 w-28 flex-none rounded-xl object-cover" style={{ background: "var(--ink-100)" }} />
+          <img src={thumb(personColumn.hero.src)} alt="" loading="lazy" decoding="async" className="h-20 w-28 flex-none rounded-xl object-cover" style={{ background: "var(--ink-100)" }} />
           <span className="min-w-0">
             <span className="text-[11px] font-extrabold uppercase tracking-wide text-[#a0641f]">{T("심화 연구 · 학생 탐구", "Deep Dive · Student Research", "Гүнзгий судалгаа")}</span>
             <span className="mt-0.5 block font-serif text-[17px] font-bold leading-snug text-ink-900">{personColumn.title}</span>

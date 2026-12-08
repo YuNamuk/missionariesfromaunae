@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { COLORIZED, colorSrc, bwSrc } from "@/lib/data/colorized";
 import { useLocale } from "@/components/locale-mode";
+import { thumb as toThumb } from "@/lib/thumbs";
 
 const triT = (locale: string, ko: string, en: string, mn: string) => (locale === "mn" ? mn : locale === "en" ? en : ko);
 
@@ -37,12 +38,13 @@ export function hasColorFor(idOrSrc?: string | null): boolean {
 
 /** 전역 컬러 모드에 반응하는 초상 이미지. 컬러본이 있으면 원본↔컬러 전환.
  *  사진별 개별 선택(override)이 가능 — 전역 토글은 '아직 손대지 않은' 사진의 기본값.
- *  controls=true면 사진 바로 아래에 [원본 | 컬러] 분절 선택을, badge=true면 컬러일 때 'AI 복원' 표기. */
+ *  controls=true면 사진 바로 아래에 [원본 | 컬러] 분절 선택을, badge=true면 컬러일 때 'AI 복원' 표기.
+ *  thumb=true면 빌드 때 만든 WebP 썸네일(lib/thumbs.ts)을 쓴다 — 작게 보이는 카드·아바타용. */
 export function Portrait({
-  id, src, alt, className, style, controls = false, badge = false, block = false,
+  id, src, alt, className, style, controls = false, badge = false, block = false, thumb = false,
 }: {
   id?: string; src: string; alt: string; className?: string; style?: React.CSSProperties;
-  controls?: boolean; badge?: boolean; block?: boolean;
+  controls?: boolean; badge?: boolean; block?: boolean; thumb?: boolean;
 }) {
   const { color } = useColorMode();
   const { locale } = useLocale();
@@ -58,7 +60,7 @@ export function Portrait({
     <span style={block ? { display: "block", lineHeight: 0 } : { display: "inline-block", flex: "none", lineHeight: 0, verticalAlign: "top" }}>
       <span style={{ position: "relative", display: "block", lineHeight: 0 }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={showColor ? (cSrc as string) : origSrc} alt={alt} className={className} style={style} />
+        <img src={(thumb ? toThumb : (s: string) => s)(showColor ? (cSrc as string) : origSrc)} alt={alt} className={className} style={style} loading={thumb ? "lazy" : undefined} decoding="async" />
         {badge && showColor && (
           <span style={{ position: "absolute", left: 4, top: 4, padding: "1px 6px", borderRadius: 99, background: "rgba(40,26,14,.78)", color: "#ffe7c2", fontSize: 8.5, fontWeight: 800, letterSpacing: ".02em", pointerEvents: "none" }}>{triT(locale, "AI 복원", "AI restored", "AI сэргээсэн")}</span>
         )}

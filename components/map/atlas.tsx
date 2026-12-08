@@ -17,6 +17,7 @@ import { useColorMode, Portrait } from "@/components/color-mode";
 import { useLocale } from "@/components/locale-mode";
 import { tl } from "@/lib/i18n/labels";
 import { colorSrc, bwSrc } from "@/lib/data/colorized";
+import { thumb } from "@/lib/thumbs";
 import { useMapSettings } from "@/components/map-settings";
 
 // ── 시대별 정세(역사 국경) 오버레이 ──────────────────────────────
@@ -453,7 +454,8 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
     return { name: t?.name || h.name, city: t?.city || h.city, region: t?.region || h.region, summary: t?.summary || h.summary, unesco: t?.unesco || h.unesco };
   };
   // 컬러 모드일 때 인물 초상(마커·리스트·관련 인물·바로가기 아이콘)을 복원 컬러본으로 스왑.
-  const cphoto = (s: string | null | undefined) => (colorPhoto ? colorSrc(s) : bwSrc(s)) || s || undefined;
+  // 지도 안의 초상은 모두 작은 아바타 → 빌드 썸네일(lib/thumbs.ts).
+  const cphoto = (s: string | null | undefined) => thumb((colorPhoto ? colorSrc(s) : bwSrc(s)) || s);
   // 클러스터 스파이더리: 클릭한 클러스터의 인물들을 중심 주위로 부채꼴(많으면 나선) 펼침.
   const [spiderId, setSpiderId] = useState<string | null>(null);
   const spiderPositions = (center: [number, number], n: number): [number, number][] => {
@@ -1403,7 +1405,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
               <div style={{ display: "flex", alignItems: "stretch", gap: 16 }}>
                 {selPerson.photo ? (
                   <span style={{ flex: "0 0 auto" }}>
-                    <Portrait id={selPerson.id} src={selPerson.photo} alt={selPerson.name} controls badge style={{ width: 96, height: 138, borderRadius: 16, objectFit: "cover", background: "#efe1c3", border: "2px solid rgba(255,248,236,.3)", display: "block" }} />
+                    <Portrait id={selPerson.id} src={selPerson.photo} alt={selPerson.name} controls badge thumb style={{ width: 96, height: 138, borderRadius: 16, objectFit: "cover", background: "#efe1c3", border: "2px solid rgba(255,248,236,.3)", display: "block" }} />
                   </span>
                 ) : (
                   <span style={{ fontFamily: "var(--font-display)", display: "flex", alignItems: "center", justifyContent: "center", width: 96, height: 138, flex: "0 0 auto", borderRadius: 16, background: orgTint(selPerson.org), fontSize: 48 }}>{selPerson.glyph}</span>

@@ -11,6 +11,7 @@ import { HERITAGE } from "@/lib/data/heritage";
 import { getLocale } from "@/lib/i18n/server";
 import { fetchAllPersonI18n, fetchAllTopicI18n, fetchPlacesI18n, fetchRelationsI18n, fetchAllHeritageI18n, ov, localQuote } from "@/lib/i18n/content";
 import { tl } from "@/lib/i18n/labels";
+import { thumb } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -127,7 +128,7 @@ export default async function ResearchReport({ params }: { params: Promise<{ id:
               <Link key={p.id} href={`/people/${p.id}`} className="block rounded-2xl border border-ink-200 bg-white p-4 transition-colors hover:border-sky-300">
                 <div className="flex gap-3">
                   {photo ? (
-                    <Portrait id={p.id} src={photo} alt={`${p.name} 초상`} controls badge className="flex-none rounded-md object-cover" style={{ background: "#efe1c3", width: 70, height: 92 }} />
+                    <Portrait id={p.id} src={photo} alt={`${p.name} 초상`} controls badge thumb className="flex-none rounded-md object-cover" style={{ background: "#efe1c3", width: 70, height: 92 }} />
                   ) : (
                     <span className="font-display flex flex-none items-center justify-center rounded-xl text-2xl text-white" style={{ background: "var(--grad-dream)", width: 52, height: 64 }}>{p.glyph}</span>
                   )}
@@ -174,7 +175,7 @@ export default async function ResearchReport({ params }: { params: Promise<{ id:
               <Link key={h.id} href={`/?heritage=${h.id}`} className="block overflow-hidden rounded-2xl border border-ink-200 bg-white transition-colors hover:border-sky-300">
                 {h.photo && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={h.photo} alt={h.name} className="h-24 w-full object-cover" />
+                  <img src={thumb(h.photo)} alt={h.name} loading="lazy" decoding="async" className="h-24 w-full object-cover" />
                 )}
                 <div className="p-2.5">
                   <div className="text-[12.5px] font-bold text-ink-800">{heritageL[h.id]?.name || h.name}</div>

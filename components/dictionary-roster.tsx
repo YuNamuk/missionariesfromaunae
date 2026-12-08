@@ -135,7 +135,7 @@ export function DictionaryRoster({ people, locale = "ko" }: { people: RosterPers
                 <Link href={`/people/${p.id}`} className="group block overflow-hidden rounded-2xl border border-ink-200 bg-white transition-shadow hover:shadow-[var(--shadow-sky)]">
                   <div className="relative">
                     {p.photo ? (
-                      <Portrait id={p.id} src={p.photo} alt={`${p.name} 초상`} block badge className="aspect-[3/4] w-full object-cover" style={{ background: "var(--ink-100)" }} />
+                      <Portrait id={p.id} src={p.photo} alt={`${p.name} 초상`} block badge thumb className="aspect-[3/4] w-full object-cover" style={{ background: "var(--ink-100)" }} />
                     ) : (
                       <span className="font-display flex aspect-[3/4] w-full items-center justify-center text-5xl" style={{ background: "var(--grad-dream)", color: "#fff8ec" }}>{p.glyph}</span>
                     )}

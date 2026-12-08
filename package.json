@@ -6,13 +6,14 @@
   "scripts": {
     "dev": "next dev",
     "i18n:export": "tsx scripts/export-ui.ts && tsx scripts/export-names.ts",
-    "prebuild": "node scripts/db-migrate.mjs --build && (npm run i18n:export || true)",
+    "prebuild": "node scripts/db-migrate.mjs --build && node scripts/make-thumbs.mjs && (npm run i18n:export || true)",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "health": "tsx --env-file=.env.local scripts/health-check.ts",
-    "db:migrate": "node scripts/db-migrate.mjs"
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "predev": "node scripts/make-thumbs.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.0",
@@ -26,6 +27,7 @@
     "react-dom": "19.2.4",
     "react-leaflet": "^5.0.0",
     "server-only": "^0.0.1",
+    "sharp": "^0.34.5",
     "tailwind-merge": "^3.6.0",
     "zod": "^4.4.3"
   },

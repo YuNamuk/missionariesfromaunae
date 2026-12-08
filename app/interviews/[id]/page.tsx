@@ -6,6 +6,7 @@ import { PHOTOS } from "@/lib/data/photos";
 import { InterviewVideoEditor } from "@/components/interview-video-editor";
 import { YouTubePlayer } from "@/components/youtube-player";
 import { getLocale } from "@/lib/i18n/server";
+import { thumb } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
           </div>
           <div className="flex items-center gap-3 py-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={portrait} alt="" className="h-12 w-12 flex-none rounded-full object-cover" style={{ background: "#efe1c3" }} />
+            <img src={thumb(portrait)} alt="" className="h-12 w-12 flex-none rounded-full object-cover" style={{ background: "#efe1c3" }} />
             <div className="min-w-0 flex-1">
               <h1 className="font-serif text-2xl font-bold text-[#fff8ec]">{e.personName} <span className="text-[15px] font-semibold text-white/60">· {T("가상 인터뷰", "Virtual Interview", "Виртуал ярилцлага")}</span></h1>
               <p className="truncate text-[12.5px] text-white/55">{e.author}</p>

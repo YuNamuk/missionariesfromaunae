@@ -26,3 +26,6 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# build-time thumbnails (scripts/make-thumbs.mjs)
+/public/thumbs

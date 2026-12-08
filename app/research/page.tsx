@@ -7,6 +7,7 @@ import { getPerson } from "@/lib/data";
 import { PHOTOS } from "@/lib/data/photos";
 import { getLocale } from "@/lib/i18n/server";
 import { fetchAllTopicI18n, ov } from "@/lib/i18n/content";
+import { thumb } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function ResearchIndex() {
             {columns.map((c) => (
               <Link key={c.id} href={`/research/story/${c.id}`} className="group grid grid-cols-1 overflow-hidden rounded-3xl border border-ink-200 bg-white transition-colors hover:border-sky-300 sm:grid-cols-[240px_1fr]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.hero.src} alt="" className="h-40 w-full object-cover sm:h-full" style={{ background: "var(--ink-100)" }} />
+                <img src={thumb(c.hero.src)} alt="" loading="lazy" decoding="async" className="h-40 w-full object-cover sm:h-full" style={{ background: "var(--ink-100)" }} />
                 <div className="p-6">
                   <span className="rounded-full bg-[rgba(191,107,34,.14)] px-2.5 py-1 text-[11px] font-bold text-[#a0641f]">{T("심화 컬럼", "Column", "Булан")}</span>
                   <h3 className="font-serif mt-2 text-2xl font-bold text-ink-900">{c.title}</h3>
@@ -66,7 +67,7 @@ export default async function ResearchIndex() {
                   {ppl.slice(0, 6).map((p) => p && (
                     PHOTOS[p.id]?.photo ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img key={p.id} src={PHOTOS[p.id]!.photo!} alt="" className="h-8 w-8 rounded-full border-2 border-white object-cover" style={{ background: "#efe1c3" }} />
+                      <img key={p.id} src={thumb(PHOTOS[p.id]!.photo!)} alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded-full border-2 border-white object-cover" style={{ background: "#efe1c3" }} />
                     ) : (
                       <span key={p.id} className="font-display flex h-8 w-8 items-center justify-center rounded-full border-2 border-white text-[13px] text-white" style={{ background: "var(--grad-dream)" }}>{p.glyph}</span>
                     )

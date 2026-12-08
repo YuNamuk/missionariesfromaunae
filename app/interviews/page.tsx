@@ -3,6 +3,7 @@ import Link from "next/link";
 import { fetchInterviews, youtubeEmbed } from "@/lib/db/interviews";
 import { PHOTOS } from "@/lib/data/photos";
 import { getLocale } from "@/lib/i18n/server";
+import { thumb } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,7 +39,7 @@ export default async function InterviewsIndex() {
               <Link key={e.id} href={`/interviews/${e.personId}`} className="group overflow-hidden rounded-3xl border border-ink-200 bg-white transition-colors hover:border-sky-300">
                 <div className="relative aspect-[16/9] w-full overflow-hidden" style={{ background: "#20160e" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={e.hero.src} alt="" className="h-full w-full object-cover opacity-80 transition-transform group-hover:scale-105" />
+                  <img src={thumb(e.hero.src)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80 transition-transform group-hover:scale-105" />
                   <span className="absolute inset-0 flex items-center justify-center">
                     <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 text-2xl text-white backdrop-blur">▶</span>
                   </span>
@@ -48,7 +49,7 @@ export default async function InterviewsIndex() {
                 </div>
                 <div className="flex items-center gap-3 p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={portrait} alt="" className="h-11 w-11 flex-none rounded-full object-cover" style={{ background: "#efe1c3" }} />
+                  <img src={thumb(portrait)} alt="" loading="lazy" decoding="async" className="h-11 w-11 flex-none rounded-full object-cover" style={{ background: "#efe1c3" }} />
                   <span className="min-w-0">
                     <span className="font-serif block text-[17px] font-bold text-ink-900">{e.personName}</span>
                     <span className="block text-[12.5px] font-bold text-sky-600">{T("가상 인터뷰 보기 →", "watch interview →", "ярилцлага үзэх →")}</span>

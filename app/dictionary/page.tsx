@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { cemeteryPlaceIds, peopleBuriedAt, getPlace, getPeople } from "@/lib/data";
 import { WIKIDATA_VERIFIED } from "@/lib/data/dictionary";
 import { BURIED_EXTRA, BURIED_SOURCE, BURIED_TOTAL } from "@/lib/data/cemetery";
@@ -10,6 +9,7 @@ import { fetchOverlay } from "@/lib/db/content";
 import { DictionaryRoster, type RosterPerson } from "@/components/dictionary-roster";
 import { getLocale } from "@/lib/i18n/server";
 import { fetchAllPersonI18n, fetchPlacesI18n, fetchPlaceDetailI18n, ov } from "@/lib/i18n/content";
+import { thumb } from "@/lib/thumbs";
 
 export const dynamic = "force-dynamic"; // 로케일 쿠키 + 오버레이 반영
 export async function generateMetadata(): Promise<Metadata> {
@@ -108,7 +108,8 @@ export default async function DictionaryPage() {
                   <li key={p.id}>
                     <Link href={`/people/${p.id}`} className="flex items-center gap-3 py-3 transition-colors hover:bg-ink-50">
                       {photo ? (
-                        <Image src={photo} alt={`${p.name} 초상`} width={40} height={40} className="h-10 w-10 flex-none rounded-full object-cover" style={{ background: "var(--ink-100)" }} />
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumb(photo)} alt={`${p.name} 초상`} width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 flex-none rounded-full object-cover" style={{ background: "var(--ink-100)" }} />
                       ) : (
                         <span className="font-display flex h-10 w-10 flex-none items-center justify-center rounded-full text-lg" style={{ background: "var(--ink-100)", color: "var(--ink-700)" }}>{p.glyph}</span>
                       )}
@@ -128,7 +129,7 @@ export default async function DictionaryPage() {
               {extra.map((e, i) => (
                 <li key={(e.nameEn || e.nameKo) + i} className="flex items-center gap-3 py-3">
                   {e.photo ? (
-                    <img src={e.photo} alt={`${e.nameKo || e.nameEn} 초상`} loading="lazy" decoding="async" className="h-10 w-10 flex-none rounded-full object-cover" style={{ background: "var(--ink-100)" }} />
+                    <img src={thumb(e.photo)} alt={`${e.nameKo || e.nameEn} 초상`} loading="lazy" decoding="async" className="h-10 w-10 flex-none rounded-full object-cover" style={{ background: "var(--ink-100)" }} />
                   ) : (
                     <span className="font-display flex h-10 w-10 flex-none items-center justify-center rounded-full text-[15px]" style={{ background: "var(--ink-100)", color: "var(--ink-500)" }}>✝</span>
                   )}

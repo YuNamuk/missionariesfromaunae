@@ -3,6 +3,7 @@
 import L from "leaflet";
 import type { MapPerson, MapPlace } from "./types";
 import { colorSrc } from "@/lib/data/colorized";
+import { thumb } from "@/lib/thumbs";
 
 // Leaflet divIcon은 HTML 문자열이라 이름·라벨(관리자 편집·번역 값)을 그대로 넣으면 스크립트 삽입이 된다.
 // 텍스트는 escHtml, CSS url() 안의 사진 주소는 cssUrl을 거친다. (IMPROVEMENTS E5)
@@ -80,7 +81,7 @@ export function personIcon(p: MapPerson, sel: boolean, opacity: number, related:
   const color = orgTint(p.org);
   const size = Math.round((sel ? 44 : related ? 36 : 30) * scale);
   const ring = sel ? "3px solid #9b3d2d" : related ? "2px solid #bf6b22" : `2px solid #fff8ec`;
-  const photoUrl = cssUrl((colorPhoto && colorSrc(p.photo)) || p.photo);
+  const photoUrl = cssUrl(thumb((colorPhoto && colorSrc(p.photo)) || p.photo));
   const inner = photoUrl
     ? `background:#efe1c3 center/cover url('${photoUrl}');`
     : `background:${color};display:flex;align-items:center;justify-content:center;color:#fff8ec;font-size:${size * 0.42}px;font-weight:800;`;
