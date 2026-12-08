@@ -29,7 +29,7 @@ if (inBuild && process.env.VERCEL_ENV !== 'production') {
 }
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
+if (!dry && (!url || !key)) {
   console.error('[db-migrate] NEXT_PUBLIC_SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY 가 없다.');
   process.exit(inBuild ? 1 : 2);
 }
