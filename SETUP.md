@@ -1,123 +1,85 @@
-# 배포 · 연동 가이드 (Vercel + Supabase)
+# 새 환경 만들기 (Supabase + Vercel)
 
-이 문서는 **새 Supabase 프로젝트 생성 → DB 구성 → 시드 → Vercel 배포**까지의 순서입니다.
-계정(Vercel·Supabase)은 이미 있다고 가정합니다.
+**새 Supabase 프로젝트 → 스키마 → 초기 적재 → 관리자 → Vercel 배포** 순서다.
+이미 돌아가는 운영 환경의 일상 작업(배포·DB 변경·관리자 요청)은 [docs/CLOUD.md](docs/CLOUD.md)를 본다.
+2026-12-08 현재 코드 기준으로 다시 썼다(E10). 처음 판(인물 11·장소 8, DB 우선 구조)은 git 이력에 있다.
 
 ---
 
-## 1. Supabase 프로젝트 만들기
+## 0. 데이터 구조 먼저
 
-1. <https://app.supabase.com> → **New project**
-   - Name: `missionaries` (자유)
-   - Database Password: 강력하게 설정하고 따로 보관
-   - Region: `Northeast Asia (Seoul)` 권장
-2. 생성까지 1–2분 대기.
+- 사이트의 **기본 데이터는 코드**다: `lib/data/*`(인물 59명, 장소·연표·관계·자료). DB 없이도 사이트가 뜬다.
+- **DB는 덮어쓰기(오버레이)**다: 관리자 화면에서 고친 값만 DB에 있고, 공개 페이지가 코드 데이터 위에 덮는다.
+  - `people` 표: 인물 기본 정보 수정값. **표에 행이 있는 인물만 관리자 화면에서 편집할 수 있다**(2026-12-08 운영 38행 — 사이트 59명 중 21명은 행이 없음, IMPROVEMENTS E11).
+  - `app_settings`(키-값 JSONB): 번역·콘텐츠·인터뷰·컬럼·권한·운영 큐. 키 규약과 공개 범위는 [CLAUDE.md](CLAUDE.md) 「app_settings 키 규약」.
+- 공개 페이지의 DB 읽기는 `lib/db/public-data.ts` 한 곳(5분 캐시), 쓰기는 `/api/admin/*`(역할 확인 후 service role).
 
-## 2. 스키마 적용
+## 1. Supabase 프로젝트
 
-1. 프로젝트 → 왼쪽 **SQL Editor** → **New query**
-2. 이 저장소의 [`db/schema.sql`](db/schema.sql) 내용을 **전체 복사 → 붙여넣기 → Run**
-3. 테이블이 생성됐는지 **Table Editor**에서 `people`, `places`, `sources`, `ingestion_candidates` 확인.
+1. <https://app.supabase.com> → **New project**. Region은 `Northeast Asia (Seoul)` 권장(Vercel 함수 리전이 서울 `icn1`, `vercel.json`).
+2. Database Password는 따로 보관.
 
-> 스키마는 공개 읽기(RLS `public read`)만 허용하고, 쓰기는 service role로만 가능합니다.
-> 크롤링 검수 대기열(`ingestion_candidates`)은 공개 정책이 없어 외부에서 읽히지 않습니다.
+## 2. 스키마
 
-## 3. 키 확보
+새 프로젝트에는 한 번 손으로 넣는다. 그 뒤의 변경은 파일로 자동 적용된다.
 
-프로젝트 → **Project Settings → API**:
+1. SQL Editor에서 [`db/schema.sql`](db/schema.sql) 전체 실행 — 테이블·RLS(공개 읽기 범위 포함).
+2. 같은 곳에서 [`db/migrate-function.sql`](db/migrate-function.sql) 실행 — 자동 적용 함수 `apply_migration`.
+3. 이후 `db/migrations/*.sql`은 운영 빌드가 아직 안 돌린 것만 적용한다(`scripts/db-migrate.mjs`, Preview 빌드는 건너뜀). 새 프로젝트에서 바로 맞추려면 `npm run db:migrate`.
+4. Storage에 공개 버킷 `portraits` 생성 — 관리자 사진 업로드(`/api/admin/upload-photo`)가 원본·컬러본을 여기에 올린다.
 
-| 키 | 환경변수 | 노출 범위 |
-|---|---|---|
-| Project URL | `NEXT_PUBLIC_SUPABASE_URL` | 공개 |
-| `anon` `public` | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 공개 |
-| `service_role` `secret` | `SUPABASE_SERVICE_ROLE_KEY` | **서버 전용 · 절대 노출 금지** |
+> `app_settings`의 익명 읽기는 공개 접두사·키만 허용한다(`lib/db/settings-scope.ts` = `db/schema.sql` 정책, 두 곳을 함께 고친다). 권한 명단·제안·운영 큐는 서버 API로만 읽힌다.
 
-## 4. 로컬 환경변수
+## 3. 환경변수
 
-```bash
-cp .env.example .env.local
-# .env.local 을 열어 위 3개 값을 채운다
-```
+이름과 설명은 [`.env.example`](.env.example)이 전부다. 넣는 곳:
 
-## 5. 시드(원본 데이터 적재)
+| 어디 | 무엇 |
+|---|---|
+| 로컬 `.env.local` | `cp .env.example .env.local` 후 Supabase 3개 + 필요한 것 |
+| Vercel → Settings → Environment Variables | Supabase 3개(service role은 Sensitive), `ADMIN_EMAIL`, 필요하면 `NEXT_PUBLIC_SITE_URL`·`VERCEL_DEPLOY_HOOK_URL`·`ANTHROPIC_API_KEY`·`GEMINI_API_KEY`. **Production과 Preview가 같은 DB를 가리킨다**(별도 개발 DB 없음) |
+| Claude 클라우드 세션 | [docs/CLOUD.md](docs/CLOUD.md) 「환경 설정」 |
+
+`NEXT_PUBLIC_*`는 빌드 때 박히므로 바꾸면 재배포한다.
+
+## 4. 초기 적재 — **빈 DB에서만**
 
 ```bash
 npm install
 npm run db:seed
 ```
 
-성공하면 `✓ seeded: 11 people, 8 places, 14 relations …` 가 출력됩니다.
-멱등(idempotent)이라 여러 번 돌려도 안전합니다.
+`scripts/seed.ts`는 코드 데이터를 DB에 넣는다. **반복 실행은 안전하지 않다**:
+- `people`·`places`·관계·자료·연도·용어(`app_settings`)를 코드 값으로 **덮어쓴다** → 관리자가 고친 값이 사라진다.
+- 하위 장소(`place_subsites`)·연표(`timeline_events`)·인물-자료 연결(`person_resources`)은 **전부 지우고 다시 넣는다**.
+- 실행마다 출처(`sources`) 행이 하나씩 늘고, 전체를 묶는 트랜잭션이 없어 중간에 실패하면 반쯤 바뀐 채 남는다.
 
-> 시드는 `lib/data/seed.ts`(원본 `.dc.html`에서 추출한 데이터)를 그대로 DB에 넣고,
-> 모든 행에 "원자료" `source` 출처를 연결합니다.
+운영 DB에는 돌리지 않는다(CLAUDE.md 3번: 데이터 덮어쓰기·삭제는 계획 보고 후 승인). 특정 인물 행만 채우는 일은 별도 스크립트로 한다.
+
+## 5. 관리자
+
+- `/admin` 로그인은 Supabase Auth — 이메일·비밀번호, 또는 Google(Authentication → Providers에서 Google을 켜고, Redirect URL에 운영 주소의 `/admin`을 넣는다).
+- `ADMIN_EMAIL`의 계정이 처음 전체 관리자(super)가 된다. 다른 사람의 역할은 `/admin` 사용자 관리에서 준다 — [docs/rbac-roles.md](docs/rbac-roles.md).
 
 ## 6. 로컬 실행
 
 ```bash
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:3000 — predev가 썸네일(public/thumbs)을 만든다
 ```
 
-`/`, `/map`, `/timeline`, `/network`, `/people` 가 뜨면 OK.
-(DB 키가 없어도 시드 모듈로 동작하지만, 키를 넣으면 DB 연동으로 확장 가능합니다.)
-
----
+`/`(지도), `/dictionary`, `/people/hhunderwood`가 뜨면 된다. DB 키가 없으면 코드 데이터만으로 동작한다.
 
 ## 7. Vercel 배포
 
-### A. GitHub 연결 방식(권장)
-1. 이 폴더를 Git 저장소로 만들고 GitHub에 push.
-   ```bash
-   git init && git add -A && git commit -m "init: 조선 선교사 자료실"
-   gh repo create missionaries --private --source=. --push
-   ```
-2. <https://vercel.com/new> → 해당 repo **Import**
-3. Framework: **Next.js** 자동 인식. Root Directory: 그대로(저장소 루트).
+1. <https://vercel.com/new>에서 GitHub 저장소 Import(Next.js 자동 인식, 루트 그대로).
+2. 3절의 환경변수 등록 → 배포.
+3. 이후 `main` 푸시 = 프로덕션 배포, 다른 브랜치 = Preview. 빌드 순서는 `prebuild`(DB 변경 적용 → 썸네일 → 번역 내보내기) → `next build`.
+4. (선택) Deploy Hook을 만들어 `VERCEL_DEPLOY_HOOK_URL`에 넣으면 `/admin`의 '사이트에 적용' 버튼이 재배포한다.
 
-### B. CLI 방식
-```bash
-npm i -g vercel
-vercel            # 첫 배포(프리뷰)
-vercel --prod     # 프로덕션
-```
-
-### Vercel 환경변수 등록
-Project → **Settings → Environment Variables** 에 추가(Production+Preview):
-
-```
-NEXT_PUBLIC_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY
-SUPABASE_SERVICE_ROLE_KEY     # Sensitive 체크
-CRAWLER_USER_AGENT
-INGEST_TOKEN                  # 크롤링 API 보호 토큰(임의 문자열)
-```
-
-등록 후 **Redeploy**.
-
-> 💡 Vercel ↔ Supabase는 [Vercel 마켓플레이스의 Supabase Integration](https://vercel.com/integrations/supabase)으로
-> 환경변수를 자동 주입할 수도 있습니다. 수동 등록과 둘 중 하나만 쓰세요.
+Hobby 요금제 한도(함수 리전 1개, 이미지 최적화·데이터 캐시 월 한도)는 [docs/CLOUD.md](docs/CLOUD.md) 「데이터 흐름」.
 
 ---
 
-## 8. 크롤링(선택) — 출처는 항상 기록
+## 수집기(`/api/ingest`) — 기본 꺼짐
 
-검수 대기열에 공개 자료를 적재합니다. **자동 반영이 아니라** `ingestion_candidates`에
-`pending` 상태로 쌓이고, 사람이 검토 후 `people`/`timeline_events` 등으로 승격합니다.
-
-```bash
-curl -X POST https://<배포도메인>/api/ingest \
-  -H "content-type: application/json" \
-  -H "x-ingest-token: $INGEST_TOKEN" \
-  -d '{"urls":["https://example.org/article"]}'
-```
-
-- `robots.txt`를 확인하고 Disallow면 거부합니다.
-- 모든 수집 항목은 `sources.source_url`(NOT NULL)에 원문 URL을 남깁니다 — UI에서 출처를 항상 표기.
-- 저작권 본문은 통째 저장하지 않고 요약·발췌 + 출처 링크만 보관합니다.
-
----
-
-## 다음 단계
-- `lib/data/index.ts`를 DB 쿼리로 전환(현재는 시드 모듈 → 동일 반환형 유지).
-- `ingestion_candidates` 검수용 관리자 페이지(`/admin/review`) 추가.
-- 사이트별 전용 추출기(`lib/crawler/extract.ts` 확장)로 인물/연표 자동 매핑.
+`INGEST_TOKEN`이 없으면 404로 꺼진다(E3). 켜면 공개 URL을 `ingestion_candidates`에 `pending`으로 쌓지만, **그 후보를 검토·승격하는 화면이나 스크립트는 저장소에 없다**. 유지할지는 CLAUDE.md 「현재 우선 지시사항」 3번에서 결정 대기 중이다. 관리자 화면의 '후보' 탭은 이것과 별개인 Wikidata 흐름(`app_settings.wd_candidates`)이다.

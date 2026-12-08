@@ -18,7 +18,11 @@ Next.js 16 + Supabase + Vercel. 데이터는 `lib/data/*`(정적 시드)가 기�
 SQL 은 `db/migrations/YYYY-MM-DD-이름.sql` 로 커밋한다 — 운영 빌드가 자동 적용한다(`scripts/db-migrate.mjs`). 바로 돌리려면 `npm run db:migrate`. 대시보드에 붙여 넣지 않는다. 지우는 SQL 은 승인 뒤 `.approved.sql`. 자세한 것은 `docs/CLOUD.md` 「DB 바꾸기」.
 
 ## app_settings 키 규약
-`content.person.<id>` · `interview.videos` · `interview.content.<pid>` · `column.<id>` · `i18n.<locale>.<key>` · `roles`/`admins` · `proposals` · `devreq` · `rework` · `review` · `wd_candidates`. 새 키 패턴 추가 시 이 목록 갱신.
+- 공개(익명 읽기): `content.person.<id>` · `content.page.<page>` · `interview.videos` · `interview.content.<pid>` · `column.<id>` · `topic.<id>` · `i18n.<locale>.<key>` · `term.<key>` · `meta.featured` · `year_min`/`year_max` · `review`
+- 비공개(서버 API만): `roles`/`admins`/`role_names`(권한 명단, super 전용) · `proposals` · `stats.daily`(방문 집계) · `devreq` · `rework` · `wd_candidates`
+- 전용 경로로만 쓰는 키(`roles`·`admins`·`role_names`·`proposals`·`stats.daily`)는 범용 저장(`/api/admin/save` settings)이 거부한다 — `RESERVED_SETTING_KEYS`.
+
+새 키 패턴 추가 시 이 목록 갱신.
 공개 범위: 익명 읽기는 `lib/db/settings-scope.ts`의 공개 목록만(= `db/schema.sql` 정책). 목록 밖 키는 비공개 — 명단·제안·운영 큐는 서버 API(`/api/admin/settings`)로만 읽는다. 공개할 새 키는 두 곳을 함께 고친다.
 
 ## 작업별 문서

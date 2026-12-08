@@ -8,7 +8,7 @@
 ---
 
 ## A. 안정성·데이터 무결성 (먼저)
-- **A1** `[auto]` **P1** 외부(Commons) 사진을 자체 호스팅으로 미러링 — 위키 측 파일 삭제/이동 시 404 방지. `/portraits`로 받아 PHOTOS 경로 교체. 상태: `완료`(2026-06-27) — 외부 사진 20장 미러링, photos.ts 전부 로컬 경로(외부 http 0), DB 재시드
+- **A1** `[auto]` **P1** 외부(Commons) 사진을 자체 호스팅으로 미러링 — 위키 측 파일 삭제/이동 시 404 방지. `/portraits`로 받아 PHOTOS 경로 교체. 상태: `완료`(2026-06-27) — 외부 사진 20장 미러링, photos.ts 전부 로컬 경로(외부 http 0), DB 재시드 (2026-12-08 정정: `photos.ts` 기준이다. 유적·묘역·갤러리 원본 66장은 여전히 위키미디어 직링크 — E12)
 - **A2** `[auto]` **P2** 이미지 로드 실패 폴백(onError). 상태: `완료`(2026-06-27)
 - **A3** `[ask]` **P2** 묘역 인원수 일관성 점검을 health-check에 추가(내러티브/좌측/상세 카운트 == roster+extra). 상태: `완료`(2026-06-27) — 명단 보유 묘역의 출처·총원 설명 존재, 각 안장자 이름(한/영)·행적 필드 검증 추가
 
@@ -61,7 +61,9 @@
 - **E9** `[ask]` **P2** 상태: `완료`(2026-12-08) — ① `research-img`의 ` 2.jpg` 52개(83MB) 삭제: 07-01 재압축(f2efbfc) 전 원본과 바이트 단위로 같은 파일이 07-05(60ce585)에 실수로 다시 들어온 것, 코드·DB 참조 0(원본은 git 이력 c2003c6에 남음). `public/` 142MB → 58MB. ② 작게 보이는 이미지는 빌드 때 만든 WebP 썸네일(`scripts/make-thumbs.mjs` → `public/thumbs/`, git 제외, prebuild·predev 자동, 149장 34.6MB→3.9MB, 약 7초)을 `lib/thumbs.ts`의 `thumb()`로 쓴다 — 인명사전 카드·명단, 심화 연구·인터뷰 카드, 지도 마커·아바타, `Portrait thumb`. 크게 보는 곳(인물 상세 초상·갤러리·인터뷰 상세 배경)은 원본 유지. `next/image`(Vercel 최적화, Hobby 월 변환 한도)는 인명사전에서 걷어냄. 로컬 실측(데스크톱, 첫 화면+지연 로드 전): `/dictionary` 5.21→0.40MB, `/research` 3.07→0.61MB, `/interviews` 2.81→0.63MB, 이미지 깨짐 0. **남은 것**: 위키미디어 원격 이미지(인명사전 일부·주제 리포트 유적 사진)는 손대지 않음 — 이 컨테이너에서 막혀 측정 못 함.
 
 **초기 설정과 달라진 점(문서 정리)**
-- **E10** `[auto]` **P3** `.env.example`에 `NEXT_PUBLIC_SITE_URL`·`GEMINI_IMAGE_MODEL`·`ANALYSIS_MODEL` 없음. `SETUP.md`는 초기(인물 11·장소 8, DB 우선) 기준이고 시드 재실행이 안전하다고 적었으나 실제로는 덮어쓰기·삭제 후 재삽입. CLAUDE.md 키 목록에 `stats.daily`·`role_names`·`term.*`·`year_min/max`·`topic.*`·`content.page.*`·`meta.featured` 빠짐. DB `people` 38행 vs 사이트 59명. A1 "외부 사진 0"과 달리 `heritage.ts` 21·`cemetery.ts` 5개 사진이 위키미디어 직링크. 클라우드 환경에 `ANTHROPIC_API_KEY` 비어 있어 `translate.ts` 실행 불가(운영 키·기본 모델 `claude-sonnet-4-6` 유효성 미확인).
+- **E10** `[auto]` **P3** 상태: `완료`(2026-12-08) — ① `.env.example`을 코드에서 읽는 환경변수 전부로 다시 씀(필수·사이트·관리자·AI·수집기, 기본값 있는 항목은 주석 — `NEXT_PUBLIC_SITE_URL`은 `??`라 빈 값이면 주소가 빈 문자열이 되는 함정 명시). ② `SETUP.md`를 현재 구조로 다시 씀(코드 데이터 + DB 오버레이, schema·migrate-function·migrations 자동 적용, `portraits` 버킷, 관리자 로그인, 시드는 **빈 DB 전용**이고 덮어쓰기·삭제 후 재삽입함을 명시 — `scripts/seed.ts` 머리말도 정정). ③ `README.md` 화면·API·디렉터리 현행화. ④ CLAUDE.md 키 목록을 공개/비공개/전용 경로로 나눠 빠진 키(`content.page.*`·`topic.*`·`term.*`·`meta.featured`·`year_min/max`·`role_names`·`stats.daily`) 추가. ⑤ 모델: `claude-sonnet-4-6`은 현재도 유효한 ID(최신 Sonnet은 `claude-sonnet-5-5`) — 기본값 교체는 비용·출력이 바뀌는 결정이라 보류. 클라우드 환경에는 여전히 `ANTHROPIC_API_KEY`가 없어 번역 스크립트 실행 불가. 남은 두 건은 문서가 아니라 데이터 문제라 E11·E12로 분리.
+- **E11** `[ask]` **P2** DB `people` 38행 vs 사이트 59명 — 관리자 화면은 DB 행만 목록에 올리므로 **21명은 관리자에서 편집할 수 없다**(maclay·jones·fenwick·corfe·trollope·anniebaird·moore·noble·swallen·paine·mckenzie·campbell·sharp·morris·soda·williams·kendrick·nisbet·chaffin·aliceappenzeller·hmoffett, 2026-12-08 조회). 선택지: (가) 빠진 21명만 코드 값으로 행 추가(기존 38행은 건드리지 않음 — 추가 후에는 이 21명도 코드 수정보다 DB 값이 우선), (나) 관리자 화면이 코드 인물 전체를 보여 주고 저장 때 행을 만들게(`update`→`upsert`) 바꿈, (다) 그대로 두고 문서화만. 승인 대기.
+- **E12** `[ask]` **P3** 위키미디어 직링크 사진 66장 — `heritage.ts` 21·`cemetery.ts` 5·`gallery.ts` 원본 40(컬러본 39장은 로컬). A1("외부 사진 0")은 `photos.ts` 기준이었음. 위키 측 삭제·이름 변경·429 때 깨지고 E9 썸네일 대상도 아님. 대응 후보: A1과 같은 방식으로 `public/`에 미러링(라이선스·출처 표기 유지) 또는 Storage 이전과 함께 처리.
 - 검증 못 한 것(네트워크 차단): Esri 타일, 포털 비콘, YouTube, 웹폰트 실제 응답.
 
 ---
@@ -120,3 +122,4 @@
 - 2026-12-08: E7 완료 — 헤더 팝업 키보드·지도 초점/이름·관리자 라벨·YouTube 실패 화면. 로컬 Playwright로 키보드 흐름(Enter·Tab·Shift+Tab·Escape·↑↓)과 실패 화면 확인.
 - 2026-12-08: E8 완료 — 공개 DB 읽기 캐시 단일 경로(`lib/db/public-data.ts`) + 함수 리전 서울(`icn1`). 운영 응답 시간(미국 클라우드에서 측정, 9개 경로×ko/en, 3회): 전 1.0~4.5초(`/flow` ko만 0.1초) → 후 0.24~0.35초(첫 캐시 미스 1회 0.5~1.6초). 한국에서의 체감은 측정하지 못함(서버가 서울로 옮겨 더 짧을 것으로 추정).
 - 2026-12-08: E9 완료 — 중복 원본 52장(83MB) 삭제 + 빌드 WebP 썸네일(`thumb()`). 운영 실측(데스크톱) `/dictionary` 5.21→0.40MB, `/research` 3.07→0.61MB, `/interviews` 2.81→0.63MB, 폰 `/dictionary` 0.26MB. 11개 경로 사이트 내 이미지 깨짐 0.
+- 2026-12-08: E10 완료 — `.env.example`·`SETUP.md`·`README.md`·CLAUDE.md 키 목록을 현재 코드 기준으로 다시 씀, 시드가 빈 DB 전용임을 명시. 데이터 쪽 남은 문제는 E11(21명 관리자 편집 불가)·E12(위키미디어 직링크 66장)로 분리.

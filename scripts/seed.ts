@@ -5,7 +5,8 @@
  *   2. Put SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY in .env.local
  *   3. npm run db:seed   (loads .env.local via Node's --env-file)
  *
- * Idempotent: upserts by primary key, safe to re-run.
+ * ⚠ 빈 DB 초기화 전용. 반복 실행은 안전하지 않다 — people·places 등을 코드 값으로 덮어쓰고(관리자 수정 소실),
+ * 연표·하위 장소·인물-자료 연결은 지우고 다시 넣는다. 운영 DB에는 승인 없이 돌리지 않는다(SETUP.md 4절).
  */
 import { PEOPLE, PLACES, REL, RES, GEO, BURIAL, activePeriods, YEAR_MIN, YEAR_MAX } from "../lib/data";
 import { PHOTOS } from "../lib/data/photos";
