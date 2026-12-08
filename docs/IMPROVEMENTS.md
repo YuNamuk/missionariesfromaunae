@@ -54,7 +54,7 @@
 
 **인터페이스**
 - **E6** `[auto]` **P1** 상태: `완료`(2026-12-08) — `FitToSelection`이 지도 크기 0이면 맞춤을 미루고 `resize`로 크기가 생길 때 실행. 폰 판정 JS 760→820px(CSS와 통일). 모바일에서 `/cemetery`·`/history` 페이지 전체 오류 — 운영 확인(iPhone 13 크기, "This page couldn't load"). Leaflet `Invalid LatLng (NaN, NaN)`: 좁은 화면에서 패널이 지도를 `display:none`으로 숨긴 상태(크기 0)에서 `FitToSelection`이 `flyToBounds` 호출. 대응: 지도 크기 0이면 맞춤을 미루고 `resize` 후 실행. 함께 JS(760px)·CSS(820px) 기준 폭 불일치 정리(Codex).
-- **E7** `[ask]` **P3** 접근성 — 둘러보기·언어 선택 키보드/Escape/`aria-expanded`, 지도 초점 외곽선 제거, 관리자 입력 라벨 연결(Codex 코드 확인). 관리자 `post()` 실패 시 저장 중 상태로 멈춤 가능, YouTube 로드 실패 시 검은 화면(추정).
+- **E7** `[ask]` **P3** 상태: `완료`(2026-12-08) — ① 헤더 둘러보기·모바일 메뉴·언어 선택: `aria-expanded`/`aria-controls`, Escape로 닫고 버튼으로 초점 복귀, 바깥 클릭·초점 이탈 시 닫힘(공통 `components/use-popup-keys.ts`). 언어 선택은 키보드 모델이 없는 `listbox` 대신 버튼 목록(`aria-current`, 열면 현재 언어로 초점, ↑↓ 이동). ② 지도: 마우스 클릭 테두리만 숨기고 키보드 초점은 3px 외곽선, 마커 전부 `title`(이름), 연도 슬라이더 `aria-label`·`aria-valuetext`. ③ 관리자: 입력 47곳 라벨 연결(감싸기 18·htmlFor 14·번역칸 aria-label 10·여러 입력 묶음 제목은 div 5), 사진 업로드 입력 키보드 접근(`sr-only`+초점 표시), `post()`가 네트워크 실패·JSON 아닌 응답도 오류 문자열로 돌려줘 '저장 중' 멈춤 방지. ④ YouTube: 스크립트 실패·15초 시간 초과 시 '다시 시도'·'YouTube에서 보기' 화면, 전체화면 거절 시 CSS 확대로 폴백, 확대 버튼 3개 언어. **남은 것**: 1100px 안팎에서 헤더 메뉴 글자가 두 줄로 줄바꿈(기존 문제), `site-header.tsx`의 쓰이지 않는 `DirectoryDrop`·`NavDrop`(삭제 제안), 언어 전환 직후 지도 마커 `title`은 새로고침 전까지 이전 언어. 접근성 — 둘러보기·언어 선택 키보드/Escape/`aria-expanded`, 지도 초점 외곽선 제거, 관리자 입력 라벨 연결(Codex 코드 확인). 관리자 `post()` 실패 시 저장 중 상태로 멈춤 가능, YouTube 로드 실패 시 검은 화면(추정).
 
 **속도**
 - **E8** `[ask]` **P2** 대부분 페이지 TTFB 1.5–2.8초(운영 실측). 전 페이지 동적 렌더 + 순차·중복 DB 조회(Codex 집계: 인물 상세 ko 4·en/mn 9회, 인터뷰 상세 9/13회). Vercel 함수 리전 iad1 vs Supabase 리전(추정 서울) 왕복도 원인 후보. 대응: 함수 리전 `icn1`, 조회 병렬화·공유, 공개 데이터 캐시. C2(홈 ISR 300초)는 현재 `force-dynamic`으로 바뀌어 기록과 다름.
@@ -117,3 +117,4 @@
 - 2026-12-08: E1 완료 — DB 정책 적용 확인(익명 키로 명단 차단, 공개 페이지 3개 언어 정상). 이후 SQL 변경은 `db/migrations/` 커밋 → 운영 빌드 자동 적용(CLAUDE.md 「DB 바꾸기」).
 - 2026-12-08: E6(모바일 묘역·역사 지도 오류)·E3(ingest 기본 차단)·E4(업로드·분석 권한 통일) 완료. 폰 2종·800px·1280px에서 지도 5개 경로 오류 0, 폰에서 상세 → 지도로 돌아가기 후 맞춤 정상.
 - 2026-12-08: E5 완료 — 지도 마커 HTML·인물 JSON-LD 이스케이프. 운영과 로컬의 마커 수·사진·라벨 동일 확인.
+- 2026-12-08: E7 완료 — 헤더 팝업 키보드·지도 초점/이름·관리자 라벨·YouTube 실패 화면. 로컬 Playwright로 키보드 흐름(Enter·Tab·Shift+Tab·Escape·↑↓)과 실패 화면 확인.

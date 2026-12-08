@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { usePopupKeys } from "@/components/use-popup-keys";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALES, LOCALE_NAME, LOCALE_SHORT, type Locale } from "@/lib/i18n/locale";
 import { t } from "@/lib/i18n/ui";
 
@@ -43,37 +44,46 @@ export function LocaleToggle() {
   const { locale, setLocale } = useLocale();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  usePopupKeys(open, close, ref, btnRef);
+  // 열리면 현재 언어로 초점을 옮긴다. 위·아래 화살표로 이동(Tab도 됨).
   useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    if (open) listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus();
   }, [open]);
+  const onListKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...(listRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+  };
 
   return (
     <div ref={ref} className="relative">
       <button
+        ref={btnRef}
         onClick={() => setOpen((v) => !v)}
-        aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls="locale-list"
         aria-label={t(locale, "lang.aria")}
         className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] font-extrabold text-white/70 transition-colors hover:bg-white/10 hover:text-white"
       >
         <span aria-hidden className="text-[11px]">🌐</span>
         {LOCALE_SHORT[locale]}
-        <span className="text-[8px] opacity-70">▾</span>
+        <span aria-hidden className="text-[8px] opacity-70">▾</span>
       </button>
       {open && (
-        <div role="listbox" className="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-xl border py-1 shadow-xl" style={{ background: "rgba(255,250,237,.99)", borderColor: "rgba(77,56,34,.18)" }}>
+        <div id="locale-list" ref={listRef} onKeyDown={onListKey} className="absolute right-0 top-full z-50 mt-2 w-40 overflow-hidden rounded-xl border py-1 shadow-xl" style={{ background: "rgba(255,250,237,.99)", borderColor: "rgba(77,56,34,.18)" }}>
           {LOCALES.map((l) => {
             const on = l === locale;
             return (
               <button
                 key={l}
-                role="option"
-                aria-selected={on}
-                onClick={() => { setLocale(l); setOpen(false); }}
+                lang={l}
+                aria-current={on ? "true" : undefined}
+                onClick={() => { setLocale(l); setOpen(false); btnRef.current?.focus(); }}
                 className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] font-bold transition-colors hover:bg-[#f2e3c8]"
                 style={{ color: on ? "#9b3d2d" : "#3e2c1d", background: on ? "rgba(155,61,45,.07)" : "transparent" }}
               >

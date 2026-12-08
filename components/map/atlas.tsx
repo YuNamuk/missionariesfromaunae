@@ -855,12 +855,14 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
         .atlas-warm .leaflet-fade-anim .leaflet-tile{will-change:opacity;}
         .atlas-warm .leaflet-zoom-anim .leaflet-zoom-animated{will-change:transform;}
         .atlas-warm .leaflet-container{background:${C.sea};font-family:var(--font-body);}
-        /* 지도/구획(국경 polygon) 클릭 시 브라우저 기본 파란 포커스 테두리 제거 */
-        .atlas-warm .leaflet-container:focus,
-        .atlas-warm .leaflet-interactive:focus,
-        .atlas-warm .leaflet-interactive:focus-visible,
+        /* 마우스 클릭 때의 파란 테두리는 지우되, 키보드(Tab)로 온 초점은 보이게 둔다. 국경 polygon은 항상 숨김. */
+        .atlas-warm .leaflet-container:focus:not(:focus-visible),
+        .atlas-warm .leaflet-interactive:focus:not(:focus-visible),
         .atlas-warm path.leaflet-interactive:focus,
         .atlas-warm .leaflet-pane svg *:focus{outline:none!important;}
+        .atlas-warm .leaflet-marker-icon:focus-visible{outline:3px solid #9b3d2d!important;outline-offset:3px;border-radius:50%;}
+        .atlas-warm .leaflet-container:focus-visible{outline:3px solid #9b3d2d!important;outline-offset:-3px;}
+        .atlas-warm input[type=range]:focus-visible{outline:3px solid #9b3d2d;outline-offset:4px;}
         .atlas-warm .leaflet-control-attribution{background:rgba(40,26,14,.5)!important;color:rgba(255,248,236,.5)!important;font-size:9px!important;}
         .atlas-warm ::-webkit-scrollbar{width:9px;height:9px;}
         .atlas-warm ::-webkit-scrollbar-thumb{background:rgba(77,56,34,.22);border-radius:99px;}
@@ -886,7 +888,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
       <div style={{ flex: "0 0 auto", position: "relative", zIndex: 700, display: "flex", alignItems: "center", gap: 12, rowGap: 8, flexWrap: "wrap", background: C.panel, border: `1px solid ${C.line}`, borderRadius: 16, boxShadow: "0 6px 18px rgba(46,28,14,.1)", backdropFilter: "blur(8px)", padding: "9px 16px" }}>
         <span style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 14, color: snapshot ? "#9b3d2d" : C.muted, whiteSpace: "nowrap", minWidth: 46, textAlign: "center" }}>{snapshot ? (locale === "ko" ? `${year}년` : `${year}`) : T("전체", "All", "Бүгд")}</span>
         <div style={{ flex: 1, minWidth: 180, position: "relative", padding: "0 11px" }}>
-          <input type="range" min={data.yearMin} max={data.yearMax} value={year} onChange={(e) => setYearSnapshot(Number(e.target.value))} style={{ width: "100%", display: "block" }} />
+          <input type="range" aria-label={T("연도", "Year", "Он")} aria-valuetext={locale === "ko" ? `${year}년` : String(year)} min={data.yearMin} max={data.yearMax} value={year} onChange={(e) => setYearSnapshot(Number(e.target.value))} style={{ width: "100%", display: "block" }} />
           <div style={{ position: "relative", height: 13 }}>
             {[1885, 1895, 1905, 1915, 1925, 1935, 1948, 1960].filter((y) => y >= data.yearMin && y <= data.yearMax).map((y) => {
               const left = ((y - data.yearMin) / (data.yearMax - data.yearMin)) * 100;
@@ -1139,7 +1141,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
               const sel = (selected?.kind === "place" && selected.id === p.id) || (!!selEvent && selEvent.placeId === p.id);
               // 거점·묘역 마커는 토글로만 표시/숨김 — 인물 선택과 무관하게 항상 또렷(흐려지지 않음).
               return (
-                <Marker key={p.id} position={[p.lat, p.lng]} pane={sel ? "selectedPane" : "placesPane"} icon={placeIcon(p, sel, false, markerScale, showLabels)} eventHandlers={{ click: () => setSelected({ kind: "place", id: p.id }) }} />
+                <Marker key={p.id} title={p.name} position={[p.lat, p.lng]} pane={sel ? "selectedPane" : "placesPane"} icon={placeIcon(p, sel, false, markerScale, showLabels)} eventHandlers={{ click: () => setSelected({ kind: "place", id: p.id }) }} />
               );
             })}
 
@@ -1148,7 +1150,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
               const sel = selected?.kind === "heritage" && selected.id === h.id;
               // 유적지도 토글로만 표시 — 선택된 유적만 강조하고 나머지는 흐리지 않고 또렷하게.
               return (
-                <Marker key={h.id} position={[h.lat, h.lng]} pane={sel ? "selectedPane" : "heritagePane"} icon={heritageIcon(h, sel, false)} zIndexOffset={sel ? 800 : 0} eventHandlers={{ click: () => setSelected({ kind: "heritage", id: h.id }) }} />
+                <Marker key={h.id} title={h.name} position={[h.lat, h.lng]} pane={sel ? "selectedPane" : "heritagePane"} icon={heritageIcon(h, sel, false)} zIndexOffset={sel ? 800 : 0} eventHandlers={{ click: () => setSelected({ kind: "heritage", id: h.id }) }} />
               );
             })}
 
@@ -1158,7 +1160,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
                   if (cl.count === 1) {
                     const p = mapPeople.find((x) => x.id === cl.ids[0]);
                     const ll = p && personPos.get(p.id);
-                    return p && ll ? [<Marker key={p.id} position={ll} pane="peoplePane" icon={personIcon(p, false, 1, false, markerScale, showLabels, colorPhoto)} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />] : [];
+                    return p && ll ? [<Marker key={p.id} title={p.name} position={ll} pane="peoplePane" icon={personIcon(p, false, 1, false, markerScale, showLabels, colorPhoto)} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />] : [];
                   }
                   // 펼친 클러스터: 인물들을 중심 주위로 부채꼴 배치(다리선 + 개별 마커) + 중심에 접기 배지.
                   if (spiderId === cl.id) {
@@ -1170,14 +1172,15 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
                       const pos = fan[i];
                       if (!p || !pos) return;
                       out.push(<Polyline key={`leg-${cl.id}-${id}`} positions={[center, pos]} pane="peoplePane" pathOptions={{ color: "#7a4a2e", weight: 1.5, opacity: 0.5 }} interactive={false} />);
-                      out.push(<Marker key={`sp-${id}`} position={pos} pane="peoplePane" icon={personIcon(p, false, 1, false, markerScale, showLabels, colorPhoto)} zIndexOffset={120} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />);
+                      out.push(<Marker key={`sp-${id}`} title={p.name} position={pos} pane="peoplePane" icon={personIcon(p, false, 1, false, markerScale, showLabels, colorPhoto)} zIndexOffset={120} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />);
                     });
-                    out.push(<Marker key={`${cl.id}-hub`} position={center} pane="peoplePane" icon={clusterIcon("✕", "#9b3d2d")} zIndexOffset={140} eventHandlers={{ click: () => setSpiderId(null) }} />);
+                    out.push(<Marker key={`${cl.id}-hub`} title={T("묶음 접기", "Collapse group", "Бүлгийг хураах")} position={center} pane="peoplePane" icon={clusterIcon("✕", "#9b3d2d")} zIndexOffset={140} eventHandlers={{ click: () => setSpiderId(null) }} />);
                     return out;
                   }
                   return [
                     <Marker
                       key={cl.id}
+                      title={cl.label}
                       position={[cl.lat, cl.lng]}
                       pane="peoplePane"
                       icon={clusterIcon(cl.label, "#7a4a2e")}
@@ -1197,7 +1200,7 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
                   // 그 외(미선택·랜딩)에는 토글로 보이는 모든 인물을 또렷하게(활성) 표시.
                   const opacity = !dimActive ? 1 : sel || first ? 1 : 0.22;
                   return (
-                    <Marker key={p.id} position={ll} pane={sel ? "selectedPane" : "peoplePane"} icon={personIcon(p, sel, opacity, first, markerScale, showLabels, colorPhoto)} zIndexOffset={sel ? 1000 : first ? 300 : second ? 150 : 0} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />
+                    <Marker key={p.id} title={p.name} position={ll} pane={sel ? "selectedPane" : "peoplePane"} icon={personIcon(p, sel, opacity, first, markerScale, showLabels, colorPhoto)} zIndexOffset={sel ? 1000 : first ? 300 : second ? 150 : 0} eventHandlers={{ click: () => setSelected({ kind: "person", id: p.id }) }} />
                   );
                 })}
           </MapContainer>

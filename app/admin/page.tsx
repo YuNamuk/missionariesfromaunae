@@ -210,10 +210,17 @@ export default function AdminPage() {
     loadData();
   }
 
-  async function post(body: unknown) {
-    const token = (await sb.auth.getSession()).data.session?.access_token;
-    const r = await fetch("/api/admin/save", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
-    return r.ok ? null : (await r.json()).error ?? "오류";
+  // 실패를 throw하지 않고 항상 오류 문자열(또는 null)로 돌려준다 — 호출부가 '저장 중' 상태를 반드시 풀 수 있게.
+  async function post(body: unknown): Promise<string | null> {
+    try {
+      const token = (await sb.auth.getSession()).data.session?.access_token;
+      const r = await fetch("/api/admin/save", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      if (r.ok) return null;
+      const j = await r.json().catch(() => null);
+      return (j && typeof j.error === "string" && j.error) || `오류 (${r.status})`;
+    } catch {
+      return "네트워크 오류 — 연결을 확인하고 다시 시도하세요";
+    }
   }
 
   // 사이트 재배포(전체 관리자) — 메뉴·라벨·이름 번역을 빌드시 DB에서 다시 병합해 반영.
@@ -380,10 +387,10 @@ export default function AdminPage() {
           <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 14px", color: C.muted, fontSize: 11 }}>
             <div style={{ flex: 1, height: 1, background: C.line }} /> 또는 이메일 <div style={{ flex: 1, height: 1, background: C.line }} />
           </div>
-          <label style={label}>이메일</label>
-          <input style={{ ...input, marginBottom: 10 }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <label style={label}>비밀번호</label>
-          <input style={{ ...input, marginBottom: 16 }} type="password" value={pw} onChange={(e) => setPw(e.target.value)} required />
+          <label htmlFor="adm-email" style={label}>이메일</label>
+          <input id="adm-email" style={{ ...input, marginBottom: 10 }} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label htmlFor="adm-password" style={label}>비밀번호</label>
+          <input id="adm-password" style={{ ...input, marginBottom: 16 }} type="password" value={pw} onChange={(e) => setPw(e.target.value)} required />
           <button type="submit" style={{ ...btn, width: "100%" }}>로그인</button>
           {msg && <p style={{ marginTop: 12, fontSize: 12.5, color: C.accent }}>{msg}</p>}
         </form>
@@ -507,7 +514,7 @@ export default function AdminPage() {
             <div style={{ display: "grid", gap: 12 }}>
               {/* 사진 — 가장 상단(현재 사진 + 컬러본 미리보기 + 업로드) */}
               <div>
-                <label style={label}>사진</label>
+                <label htmlFor="adm-photo" style={label}>사진</label>
                 <div style={{ display: "flex", gap: 12, alignItems: "flex-end" }}>
                   {[["원본", draft.photo], ["컬러", colorSrc(draft.photo)]].map(([lbl, src]) => src ? (
                     <figure key={lbl as string} style={{ margin: 0 }}>
@@ -516,12 +523,12 @@ export default function AdminPage() {
                       <figcaption style={{ fontSize: 10.5, color: C.muted, textAlign: "center", marginTop: 3 }}>{lbl as string}</figcaption>
                     </figure>
                   ) : (lbl === "컬러" ? <figcaption key="nc" style={{ fontSize: 10.5, color: C.muted, alignSelf: "flex-end" }}>컬러본 없음</figcaption> : null))}
-                  <input style={{ ...input, flex: 1 }} value={draft.photo ?? ""} onChange={(e) => upd("photo", e.target.value)} placeholder="/portraits/<id>.jpg 또는 URL" />
+                  <input id="adm-photo" style={{ ...input, flex: 1 }} value={draft.photo ?? ""} onChange={(e) => upd("photo", e.target.value)} placeholder="/portraits/<id>.jpg 또는 URL" />
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8, flexWrap: "wrap" }}>
-                  <label style={{ ...btn, display: "inline-flex", alignItems: "center", gap: 6, cursor: uploading ? "default" : "pointer", opacity: uploading ? 0.6 : 1, background: "#1f6f8b" }}>
+                  <label className="focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#1f6f8b]" style={{ ...btn, display: "inline-flex", alignItems: "center", gap: 6, cursor: uploading ? "default" : "pointer", opacity: uploading ? 0.6 : 1, background: "#1f6f8b" }}>
                     {uploading ? "업로드 중…" : "사진 업로드"}
-                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.currentTarget.value = ""; }} />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f); e.currentTarget.value = ""; }} />
                   </label>
                   <label style={{ fontSize: 12.5, fontWeight: 700, color: C.muted, display: "inline-flex", alignItems: "center", gap: 5 }}>
                     <input type="checkbox" checked={uploadColorize} onChange={(e) => setUploadColorize(e.target.checked)} /> AI 컬러 변환 함께
@@ -530,17 +537,17 @@ export default function AdminPage() {
                 <p style={{ margin: "5px 0 0", fontSize: 11, color: C.muted }}>※ 업로드 시 Supabase Storage에 저장되고, 체크 시 AI 컬러본도 함께 생성됩니다. 미리보기 확인 후 ‘기본 정보 저장’으로 반영.</p>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                <div><label style={label}>이름</label><input style={input} value={draft.name ?? ""} onChange={(e) => upd("name", e.target.value)} /></div>
-                <div><label style={label}>영문명</label><input style={input} value={draft.name_en ?? ""} onChange={(e) => upd("name_en", e.target.value)} /></div>
-                <div><label style={label}>생몰 (예: 1858–1902)</label><input style={input} value={draft.life ?? ""} onChange={(e) => upd("life", e.target.value)} /></div>
+                <label style={{ display: "block" }}><span style={label}>이름</span><input style={input} value={draft.name ?? ""} onChange={(e) => upd("name", e.target.value)} /></label>
+                <label style={{ display: "block" }}><span style={label}>영문명</span><input style={input} value={draft.name_en ?? ""} onChange={(e) => upd("name_en", e.target.value)} /></label>
+                <label style={{ display: "block" }}><span style={label}>생몰 (예: 1858–1902)</span><input style={input} value={draft.life ?? ""} onChange={(e) => upd("life", e.target.value)} /></label>
                 <div>
-                  <label style={label}>소속 (선택 또는 직접 입력)</label>
-                  <input style={input} list="org-list" value={draft.org ?? ""} onChange={(e) => upd("org", e.target.value)} placeholder="예: 북장로회" />
+                  <label htmlFor="adm-org" style={label}>소속 (선택 또는 직접 입력)</label>
+                  <input id="adm-org" style={input} list="org-list" value={draft.org ?? ""} onChange={(e) => upd("org", e.target.value)} placeholder="예: 북장로회" />
                   <datalist id="org-list">{ORG_LIST.map((o) => <option key={o} value={o} />)}</datalist>
                 </div>
                 <div>
-                  <label style={label}>안장 묘역</label>
-                  <select style={input} value={draft.burial_place_id ?? ""} onChange={(e) => upd("burial_place_id", e.target.value)}>
+                  <label htmlFor="adm-burial" style={label}>안장 묘역</label>
+                  <select id="adm-burial" style={input} value={draft.burial_place_id ?? ""} onChange={(e) => upd("burial_place_id", e.target.value)}>
                     <option value="">(없음)</option>
                     {places.map((pl) => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
                   </select>
@@ -548,7 +555,7 @@ export default function AdminPage() {
               </div>
               {/* 사역 — 여러 개 칩(추천 클릭 추가 + 수동 입력) */}
               <div>
-                <label style={label}>사역 (여러 개 · 클릭 추가/수동 입력)</label>
+                <div style={label}>사역 (여러 개 · 클릭 추가/수동 입력)</div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "2px 0 6px" }}>
                   {roleChips.length === 0 && <span style={{ fontSize: 12, color: C.muted }}>아직 없음</span>}
                   {roleChips.map((c) => (
@@ -565,8 +572,8 @@ export default function AdminPage() {
                   <button onClick={() => { addRole(roleAdd); setRoleAdd(""); }} style={{ ...btn }}>추가</button>
                 </div>
               </div>
-              <div><label style={label}>요약</label><textarea style={{ ...input, minHeight: 90, resize: "vertical" }} value={draft.summary ?? ""} onChange={(e) => upd("summary", e.target.value)} /></div>
-              <div><label style={label}>조선 사역 구간 (예: 1885-1902; 1949-1949)</label><input style={input} value={activeText} onChange={(e) => setActiveText(e.target.value)} /></div>
+              <label style={{ display: "block" }}><span style={label}>요약</span><textarea style={{ ...input, minHeight: 90, resize: "vertical" }} value={draft.summary ?? ""} onChange={(e) => upd("summary", e.target.value)} /></label>
+              <label style={{ display: "block" }}><span style={label}>조선 사역 구간 (예: 1885-1902; 1949-1949)</span><input style={input} value={activeText} onChange={(e) => setActiveText(e.target.value)} /></label>
               <button onClick={savePerson} disabled={saving} style={{ ...btn, justifySelf: "start", opacity: saving ? 0.6 : 1 }}>{saving ? "저장 중…" : "기본 정보 저장 (지도)"}</button>
 
               {/* 상세 페이지 카드 글 편집 — content.person.<id> 오버레이 */}
@@ -586,21 +593,21 @@ export default function AdminPage() {
                     : <><b>{LOCALE_NAME[contentLang]} 번역</b> 편집 — 자동 번역본을 다듬는 자리입니다. 비우면 한국어로 표시됩니다. (영상·링크는 ‘원본’ 탭에서만 편집)</>}
                 </p>
                 <div style={{ display: "grid", gap: 12 }}>
-                  <div><label style={label}>상세 요약</label><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.summary ?? ""} onChange={(e) => cdu("summary", e.target.value)} /></div>
-                  <div><label style={label}>이야기 (서사) — 문단은 빈 줄로 구분</label><textarea style={{ ...input, minHeight: 200, resize: "vertical", lineHeight: 1.6 }} value={cd.story ?? ""} onChange={(e) => cdu("story", e.target.value)} /></div>
-                  <div><label style={label}>큰 흐름 속 여정 (이야기가 비면 표시)</label><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.journey ?? ""} onChange={(e) => cdu("journey", e.target.value)} /></div>
-                  <div><label style={label}>걸어온 사역 — 한 줄에 하나</label><textarea style={{ ...input, minHeight: 90, resize: "vertical" }} value={cd.ministry ?? ""} onChange={(e) => cdu("ministry", e.target.value)} /></div>
-                  <div><label style={label}>남긴 열매</label><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.influence ?? ""} onChange={(e) => cdu("influence", e.target.value)} /></div>
-                  <div><label style={label}>이 삶에서 아름다운 것 · 치른 값 (선택)</label><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.beauty ?? ""} onChange={(e) => cdu("beauty", e.target.value)} /></div>
+                  <label style={{ display: "block" }}><span style={label}>상세 요약</span><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.summary ?? ""} onChange={(e) => cdu("summary", e.target.value)} /></label>
+                  <label style={{ display: "block" }}><span style={label}>이야기 (서사) — 문단은 빈 줄로 구분</span><textarea style={{ ...input, minHeight: 200, resize: "vertical", lineHeight: 1.6 }} value={cd.story ?? ""} onChange={(e) => cdu("story", e.target.value)} /></label>
+                  <label style={{ display: "block" }}><span style={label}>큰 흐름 속 여정 (이야기가 비면 표시)</span><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.journey ?? ""} onChange={(e) => cdu("journey", e.target.value)} /></label>
+                  <label style={{ display: "block" }}><span style={label}>걸어온 사역 — 한 줄에 하나</span><textarea style={{ ...input, minHeight: 90, resize: "vertical" }} value={cd.ministry ?? ""} onChange={(e) => cdu("ministry", e.target.value)} /></label>
+                  <label style={{ display: "block" }}><span style={label}>남긴 열매</span><textarea style={{ ...input, minHeight: 70, resize: "vertical" }} value={cd.influence ?? ""} onChange={(e) => cdu("influence", e.target.value)} /></label>
+                  <label style={{ display: "block" }}><span style={label}>이 삶에서 아름다운 것 · 치른 값 (선택)</span><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.beauty ?? ""} onChange={(e) => cdu("beauty", e.target.value)} /></label>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                    <div><label style={label}>1차 자료 인용</label><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.quoteText ?? ""} onChange={(e) => cdu("quoteText", e.target.value)} /></div>
-                    <div><label style={label}>인용 출처</label><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.quoteSource ?? ""} onChange={(e) => cdu("quoteSource", e.target.value)} /></div>
+                    <label style={{ display: "block" }}><span style={label}>1차 자료 인용</span><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.quoteText ?? ""} onChange={(e) => cdu("quoteText", e.target.value)} /></label>
+                    <label style={{ display: "block" }}><span style={label}>인용 출처</span><textarea style={{ ...input, minHeight: 60, resize: "vertical" }} value={cd.quoteSource ?? ""} onChange={(e) => cdu("quoteSource", e.target.value)} /></label>
                   </div>
                   {/* 영상·링크는 언어 공통 — 원본(한국어) 편집에서만 노출 */}
                   {contentLang === "ko" && (<>
                   {/* 관련 영상(유튜브) — 여러 개 추가·수정·삭제 */}
                   <div>
-                    <label style={label}>관련 영상 (유튜브 등) · {cdVideos.length}개</label>
+                    <div style={label}>관련 영상 (유튜브 등) · {cdVideos.length}개</div>
                     <div style={{ display: "grid", gap: 8 }}>
                       {cdVideos.map((v, i) => (
                         <div key={i} style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr auto", gap: 6, alignItems: "center" }}>
@@ -614,7 +621,7 @@ export default function AdminPage() {
                   </div>
                   {/* 외부 링크 — 수정·추가·삭제 */}
                   <div>
-                    <label style={label}>외부 링크 · {cdLinks.length}개 (위키·나무위키 등)</label>
+                    <div style={label}>외부 링크 · {cdLinks.length}개 (위키·나무위키 등)</div>
                     <div style={{ display: "grid", gap: 8 }}>
                       {cdLinks.map((l, i) => (
                         <div key={i} style={{ display: "grid", gridTemplateColumns: "0.7fr 1.5fr auto", gap: 6, alignItems: "center" }}>
@@ -688,12 +695,12 @@ export default function AdminPage() {
             </div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
-            <div><label style={label}>주제 id (영문·하이픈)</label><input style={input} value={tdraft.id} onChange={(e) => setTdraft((d) => ({ ...d, id: e.target.value }))} placeholder="예: women-education" /></div>
-            <div><label style={label}>제목</label><input style={input} value={tdraft.title} onChange={(e) => setTdraft((d) => ({ ...d, title: e.target.value }))} placeholder="주제 제목" /></div>
+            <label style={{ display: "block" }}><span style={label}>주제 id (영문·하이픈)</span><input style={input} value={tdraft.id} onChange={(e) => setTdraft((d) => ({ ...d, id: e.target.value }))} placeholder="예: women-education" /></label>
+            <label style={{ display: "block" }}><span style={label}>제목</span><input style={input} value={tdraft.title} onChange={(e) => setTdraft((d) => ({ ...d, title: e.target.value }))} placeholder="주제 제목" /></label>
           </div>
-          <label style={label}>소개</label>
-          <textarea style={{ ...input, minHeight: 80, marginBottom: 10 }} value={tdraft.intro} onChange={(e) => setTdraft((d) => ({ ...d, intro: e.target.value }))} placeholder="이 주제의 의미를 한두 문단으로…" />
-          <label style={label}>선교사 선택 · {tdraft.people.length}명</label>
+          <label htmlFor="adm-topic-intro" style={label}>소개</label>
+          <textarea id="adm-topic-intro" style={{ ...input, minHeight: 80, marginBottom: 10 }} value={tdraft.intro} onChange={(e) => setTdraft((d) => ({ ...d, intro: e.target.value }))} placeholder="이 주제의 의미를 한두 문단으로…" />
+          <div style={label}>선교사 선택 · {tdraft.people.length}명</div>
           {tdraft.people.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "6px 0" }}>
               {tdraft.people.map((pid) => { const pp = PEOPLE.find((x) => x.id === pid); return (
@@ -742,15 +749,15 @@ export default function AdminPage() {
           {/* AI 분석 */}
           <div style={{ marginTop: 16, paddingTop: 14, borderTop: `1px solid ${C.line}` }}>
             <div style={{ fontSize: 11, fontWeight: 900, letterSpacing: ".08em", color: "#80603b", marginBottom: 8 }}>AI 분석 (선택 선교사·시대 기반)</div>
-            <label style={label}>시대/배경 메모 (분석 입력, 선택)</label>
-            <input style={{ ...input, marginBottom: 8 }} value={tdraft.era} onChange={(e) => setTdraft((d) => ({ ...d, era: e.target.value }))} placeholder="예: 1885–1910 개항기, 갑신정변 이후 선교 개방" />
-            <label style={label}>분석 프롬프트</label>
-            <textarea style={{ ...input, minHeight: 60, marginBottom: 8 }} value={tPrompt} onChange={(e) => setTPrompt(e.target.value)} placeholder="예: 이 인물들의 상관관계와 평양 대부흥에 미친 영향을 분석해줘" />
+            <label htmlFor="adm-topic-era" style={label}>시대/배경 메모 (분석 입력, 선택)</label>
+            <input id="adm-topic-era" style={{ ...input, marginBottom: 8 }} value={tdraft.era} onChange={(e) => setTdraft((d) => ({ ...d, era: e.target.value }))} placeholder="예: 1885–1910 개항기, 갑신정변 이후 선교 개방" />
+            <label htmlFor="adm-topic-prompt" style={label}>분석 프롬프트</label>
+            <textarea id="adm-topic-prompt" style={{ ...input, minHeight: 60, marginBottom: 8 }} value={tPrompt} onChange={(e) => setTPrompt(e.target.value)} placeholder="예: 이 인물들의 상관관계와 평양 대부흥에 미친 영향을 분석해줘" />
             <button onClick={analyzeTopic} disabled={analyzing} style={{ ...btn, background: "#1f6f8b" }}>{analyzing ? "분석 중… (최대 1분)" : "🤖 AI 분석 생성"}</button>
             {tdraft.analysis && (
               <div style={{ marginTop: 10 }}>
-                <label style={label}>분석 결과 (수정 가능 — 주제 저장 시 리포트에 실림)</label>
-                <textarea style={{ ...input, minHeight: 220, fontFamily: "var(--font-serif)", lineHeight: 1.7, fontSize: 13 }} value={tdraft.analysis} onChange={(e) => setTdraft((d) => ({ ...d, analysis: e.target.value }))} />
+                <label htmlFor="adm-topic-analysis" style={label}>분석 결과 (수정 가능 — 주제 저장 시 리포트에 실림)</label>
+                <textarea id="adm-topic-analysis" style={{ ...input, minHeight: 220, fontFamily: "var(--font-serif)", lineHeight: 1.7, fontSize: 13 }} value={tdraft.analysis} onChange={(e) => setTdraft((d) => ({ ...d, analysis: e.target.value }))} />
               </div>
             )}
             <p style={{ margin: "8px 0 0", fontSize: 11.5, lineHeight: 1.5, color: C.muted }}>※ 분석은 선택한 선교사의 사이트 검증 데이터(요약·연표·관계·인용)를 근거로 생성됩니다. 작동하려면 Vercel 환경변수 <b>ANTHROPIC_API_KEY</b>가 필요합니다.</p>
@@ -800,13 +807,13 @@ export default function AdminPage() {
                 <button onClick={saveIv} disabled={saving} style={{ ...btn, marginLeft: "auto", opacity: saving ? 0.6 : 1 }}>{saving ? "저장 중…" : "저장"}</button>
               </div>
               <div>
-                <label style={label}>AI 재현 인터뷰 영상 (YouTube 주소 또는 영상 ID)</label>
-                <input style={input} value={youtube} placeholder="https://youtu.be/XXXXXXXXXXX · https://www.youtube.com/watch?v=XXXXXXXXXXX" onChange={(e) => setVideo(e.target.value)} />
+                <label htmlFor="adm-iv-video" style={label}>AI 재현 인터뷰 영상 (YouTube 주소 또는 영상 ID)</label>
+                <input id="adm-iv-video" style={input} value={youtube} placeholder="https://youtu.be/XXXXXXXXXXX · https://www.youtube.com/watch?v=XXXXXXXXXXX" onChange={(e) => setVideo(e.target.value)} />
                 {youtube && <p style={{ margin: "6px 0 0", fontSize: 11.5, color: C.muted }}>미리보기: <a href={youtube} target="_blank" rel="noreferrer" style={{ color: "#1f6f8b", fontWeight: 700 }}>{youtube}</a> · 링크를 비우면 ‘영상 준비 중’으로 표시됩니다.</p>}
               </div>
 
               <div>
-                <label style={label}>제작 크레딧 (영상 아래 표시 · 이름만 넣어도 됨)</label>
+                <div style={label}>제작 크레딧 (영상 아래 표시 · 이름만 넣어도 됨)</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 90px 1fr 90px", gap: 8 }}>
                   <input style={input} placeholder="시나리오 이름" value={override?.scenarioBy ?? ""} onChange={(e) => setCredit({ scenarioBy: e.target.value })} />
                   <input style={input} placeholder="기수" value={override?.scenarioCohort ?? ""} onChange={(e) => setCredit({ scenarioCohort: e.target.value })} />
@@ -817,8 +824,8 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label style={label}>인터뷰 안내 문구</label>
-                <textarea style={{ ...input, minHeight: 54 }} value={note} onChange={(e) => setContent({ note: e.target.value, qa })} />
+                <label htmlFor="adm-iv-note" style={label}>인터뷰 안내 문구</label>
+                <textarea id="adm-iv-note" style={{ ...input, minHeight: 54 }} value={note} onChange={(e) => setContent({ note: e.target.value, qa })} />
               </div>
 
               <div>
@@ -862,8 +869,8 @@ export default function AdminPage() {
               <div style={{ display: "grid", gap: 12 }}>
                 {Object.entries(labels).map(([k, lab]) => (
                   <div key={k}>
-                    <label style={label}>{lab}</label>
-                    <textarea style={{ ...input, minHeight: k.endsWith("Lead") || k === "heroLead" || k === "closeLead" ? 70 : 44, resize: "vertical" }}
+                    <label htmlFor={`adm-page-${k}`} style={label}>{lab}</label>
+                    <textarea id={`adm-page-${k}`} style={{ ...input, minHeight: k.endsWith("Lead") || k === "heroLead" || k === "closeLead" ? 70 : 44, resize: "vertical" }}
                       value={pc[page][k] ?? ""} onChange={(e) => setPc((s) => ({ ...s, [page]: { ...s[page], [k]: e.target.value } }))} />
                   </div>
                 ))}
@@ -890,7 +897,7 @@ export default function AdminPage() {
         };
         const q = trQ.trim().toLowerCase();
         const koCell = (s: string) => <div style={{ fontSize: 12.5, lineHeight: 1.6, color: C.muted, background: "rgba(0,0,0,.03)", border: `1px solid ${C.line}`, borderRadius: 8, padding: "7px 9px", whiteSpace: "pre-wrap" }}>{s || <span style={{ opacity: 0.5 }}>—</span>}</div>;
-        const ta = (fid: string, fallback: string, minH = 56) => <textarea value={ev(fid, fallback)} onChange={(e) => setEv(fid, e.target.value)} style={{ ...input, minHeight: minH, resize: "vertical", lineHeight: 1.6 }} placeholder={`${LOCALE_NAME[trLang]} 번역`} />;
+        const ta = (fid: string, fallback: string, minH = 56, lab?: string) => <textarea aria-label={lab ? `${lab} — ${LOCALE_NAME[trLang]} 번역` : undefined} value={ev(fid, fallback)} onChange={(e) => setEv(fid, e.target.value)} style={{ ...input, minHeight: minH, resize: "vertical", lineHeight: 1.6 }} placeholder={`${LOCALE_NAME[trLang]} 번역`} />;
         const row2: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, alignItems: "start" };
 
         return (
@@ -940,9 +947,9 @@ export default function AdminPage() {
                         <button onClick={save} disabled={saving} style={{ ...btn, padding: "5px 12px", fontSize: 12, background: "#1f6f8b", opacity: saving ? 0.6 : 1 }}>저장</button>
                       </div>
                       <div style={{ display: "grid", gap: 8 }}>
-                        <div><label style={label}>이름</label><div style={row2}>{koCell(p.name)}{ta(`p:${p.id}:name`, base.name ?? "", 38)}</div></div>
-                        <div><label style={label}>요약</label><div style={row2}>{koCell(p.summary)}{ta(`p:${p.id}:summary`, base.summary ?? "", 70)}</div></div>
-                        {koStory && <div><label style={label}>이야기 (문단 빈 줄 구분)</label><div style={row2}>{koCell(koStory)}{ta(`p:${p.id}:story`, (base.story ?? []).join("\n\n"), 140)}</div></div>}
+                        <div><span style={label}>이름</span><div style={row2}>{koCell(p.name)}{ta(`p:${p.id}:name`, base.name ?? "", 38, "이름")}</div></div>
+                        <div><span style={label}>요약</span><div style={row2}>{koCell(p.summary)}{ta(`p:${p.id}:summary`, base.summary ?? "", 70, "요약")}</div></div>
+                        {koStory && <div><span style={label}>이야기 (문단 빈 줄 구분)</span><div style={row2}>{koCell(koStory)}{ta(`p:${p.id}:story`, (base.story ?? []).join("\n\n"), 140, "이야기 (문단 빈 줄 구분)")}</div></div>}
                       </div>
                     </div>
                   );
@@ -969,9 +976,9 @@ export default function AdminPage() {
                         <button onClick={save} disabled={saving} style={{ ...btn, padding: "5px 12px", fontSize: 12, background: "#1f6f8b", opacity: saving ? 0.6 : 1 }}>저장</button>
                       </div>
                       <div style={{ display: "grid", gap: 8 }}>
-                        <div><label style={label}>이름</label><div style={row2}>{koCell(h.name)}{ta(`h:${h.id}:name`, base.name ?? "", 38)}</div></div>
-                        <div><label style={label}>도시</label><div style={row2}>{koCell(h.city)}{ta(`h:${h.id}:city`, base.city ?? "", 38)}</div></div>
-                        {h.summary && <div><label style={label}>소개</label><div style={row2}>{koCell(h.summary)}{ta(`h:${h.id}:summary`, base.summary ?? "", 80)}</div></div>}
+                        <div><span style={label}>이름</span><div style={row2}>{koCell(h.name)}{ta(`h:${h.id}:name`, base.name ?? "", 38, "이름")}</div></div>
+                        <div><span style={label}>도시</span><div style={row2}>{koCell(h.city)}{ta(`h:${h.id}:city`, base.city ?? "", 38, "도시")}</div></div>
+                        {h.summary && <div><span style={label}>소개</span><div style={row2}>{koCell(h.summary)}{ta(`h:${h.id}:summary`, base.summary ?? "", 80, "소개")}</div></div>}
                       </div>
                     </div>
                   );
@@ -1054,9 +1061,9 @@ export default function AdminPage() {
                           <button onClick={save} disabled={saving} style={{ ...btn, padding: "5px 12px", fontSize: 12, background: "#1f6f8b", opacity: saving ? 0.6 : 1 }}>저장</button>
                         </div>
                         <div style={{ display: "grid", gap: 8 }}>
-                          <div><label style={label}>제목</label><div style={row2}>{koCell(t.title)}{ta(`t:${t.id}:title`, base.title ?? "", 38)}</div></div>
-                          <div><label style={label}>소개</label><div style={row2}>{koCell(t.intro)}{ta(`t:${t.id}:intro`, base.intro ?? "", 70)}</div></div>
-                          {t.analysis && <div><label style={label}>AI 분석</label><div style={row2}>{koCell(t.analysis)}{ta(`t:${t.id}:analysis`, base.analysis ?? "", 160)}</div></div>}
+                          <div><span style={label}>제목</span><div style={row2}>{koCell(t.title)}{ta(`t:${t.id}:title`, base.title ?? "", 38, "제목")}</div></div>
+                          <div><span style={label}>소개</span><div style={row2}>{koCell(t.intro)}{ta(`t:${t.id}:intro`, base.intro ?? "", 70, "소개")}</div></div>
+                          {t.analysis && <div><span style={label}>AI 분석</span><div style={row2}>{koCell(t.analysis)}{ta(`t:${t.id}:analysis`, base.analysis ?? "", 160, "AI 분석")}</div></div>}
                         </div>
                       </div>
                     );
@@ -1086,7 +1093,7 @@ export default function AdminPage() {
                         </div>
                         <div style={{ display: "grid", gap: 8 }}>
                           {Object.keys(koMap).filter((k) => !q || koMap[k].toLowerCase().includes(q)).map((k) => (
-                            <div key={k}><label style={label}>{k}</label><div style={row2}>{koCell(koMap[k])}{ta(`pg:${pg}:${k}`, base[k] ?? "", 50)}</div></div>
+                            <div key={k}><span style={label}>{k}</span><div style={row2}>{koCell(koMap[k])}{ta(`pg:${pg}:${k}`, base[k] ?? "", 50, k)}</div></div>
                           ))}
                         </div>
                       </div>
@@ -1154,15 +1161,15 @@ export default function AdminPage() {
           <div>
             <h3 className="font-display" style={{ fontWeight: 900, fontSize: 16, margin: "0 0 10px" }}>연도 표기 범위</h3>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <div><label style={label}>시작 연도</label><input style={input} type="number" value={String(settings.year_min ?? "")} onChange={(e) => set("year_min", Number(e.target.value))} /></div>
-              <div><label style={label}>끝 연도</label><input style={input} type="number" value={String(settings.year_max ?? "")} onChange={(e) => set("year_max", Number(e.target.value))} /></div>
+              <label style={{ display: "block" }}><span style={label}>시작 연도</span><input style={input} type="number" value={String(settings.year_min ?? "")} onChange={(e) => set("year_min", Number(e.target.value))} /></label>
+              <label style={{ display: "block" }}><span style={label}>끝 연도</span><input style={input} type="number" value={String(settings.year_max ?? "")} onChange={(e) => set("year_max", Number(e.target.value))} /></label>
             </div>
           </div>
           <div>
             <h3 className="font-display" style={{ fontWeight: 900, fontSize: 16, margin: "0 0 10px" }}>용어 표기 (역할 기호)</h3>
             <div style={{ display: "grid", gap: 10 }}>
               {[["term.role.evangelism", "✝ 전도·목회"], ["term.role.medical", "✚ 의료"], ["term.role.women", "♀ 여성사역"], ["term.role.korean", "한 한국인·한글"]].map(([k, lab]) => (
-                <div key={k}><label style={label}>{lab}</label><input style={input} value={String(settings[k] ?? "")} onChange={(e) => set(k, e.target.value)} /></div>
+                <label key={k} style={{ display: "block" }}><span style={label}>{lab}</span><input style={input} value={String(settings[k] ?? "")} onChange={(e) => set(k, e.target.value)} /></label>
               ))}
             </div>
           </div>
@@ -1479,10 +1486,10 @@ export default function AdminPage() {
               기능 개선·수정을 프롬프트로 요청하면 큐에 쌓이고, <b>VSCode의 Claude Code(약 30분 주기 자동 점검)</b>가 폴링해 구현·응답합니다. 지금은 개발 단계라 완료 시 바로 반영됩니다(프리뷰/승인 게이팅은 추후).
             </p>
             <div style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: 14, background: "#fff8ec", marginBottom: 18 }}>
-              <label style={label}>요청 제목</label>
-              <input style={{ ...input, marginBottom: 8 }} value={drTitle} onChange={(e) => setDrTitle(e.target.value)} placeholder="예: 흐름 페이지에 인물 검색 필터 추가" />
-              <label style={label}>요청 내용 (프롬프트)</label>
-              <textarea style={{ ...input, minHeight: 90, marginBottom: 10 }} value={drPrompt} onChange={(e) => setDrPrompt(e.target.value)} placeholder="원하는 기능·수정을 구체적으로 적어주세요." />
+              <label htmlFor="adm-devreq-title" style={label}>요청 제목</label>
+              <input id="adm-devreq-title" style={{ ...input, marginBottom: 8 }} value={drTitle} onChange={(e) => setDrTitle(e.target.value)} placeholder="예: 흐름 페이지에 인물 검색 필터 추가" />
+              <label htmlFor="adm-devreq-body" style={label}>요청 내용 (프롬프트)</label>
+              <textarea id="adm-devreq-body" style={{ ...input, minHeight: 90, marginBottom: 10 }} value={drPrompt} onChange={(e) => setDrPrompt(e.target.value)} placeholder="원하는 기능·수정을 구체적으로 적어주세요." />
               <button onClick={submit} disabled={saving} style={{ ...btn, opacity: saving ? 0.6 : 1 }}>요청 등록</button>
             </div>
             <div style={{ display: "grid", gap: 10 }}>

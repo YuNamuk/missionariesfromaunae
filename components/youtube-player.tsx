@@ -19,13 +19,17 @@ function loadApi(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (window.YT && window.YT.Player) return Promise.resolve();
   if (apiPromise) return apiPromise;
-  apiPromise = new Promise((resolve) => {
+  // 스크립트가 막히거나(네트워크·차단 확장) 15초 안에 준비되지 않으면 실패로 끝낸다 — 검은 화면에 멈추지 않게.
+  // 실패하면 다음 시도에서 다시 불러오도록 apiPromise를 비운다.
+  apiPromise = new Promise<void>((resolve, reject) => {
     const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(); };
+    const timer = setTimeout(() => reject(new Error("timeout")), 15000);
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(timer); prev?.(); resolve(); };
     const s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { clearTimeout(timer); s.remove(); reject(new Error("load")); };
     document.head.appendChild(s);
-  });
+  }).catch((e) => { apiPromise = null; throw e; });
   return apiPromise;
 }
 
@@ -34,6 +38,9 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
   const wrap = useRef<HTMLDivElement>(null);
   const playerRef = useRef<any>(null);
   const [cssFs, setCssFs] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const L = (ko: string, en: string, mn: string) => (lang === "mn" ? mn : lang === "en" ? en : ko);
 
   const applyCaptions = useCallback((p: any) => {
     try {
@@ -56,6 +63,7 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
     const reapply = (delays: number[]) => delays.forEach((d) => setTimeout(() => { if (!cancelled && playerRef.current) applyCaptions(playerRef.current); }, d));
     const onFs = () => { if (!document.fullscreenElement) setCssFs(false); reapply([300, 900, 1800]); };
 
+    setFailed(false);
     loadApi().then(() => {
       if (cancelled || !holder.current) return;
       const el = document.createElement("div");
@@ -74,7 +82,7 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
       });
       document.addEventListener("fullscreenchange", onFs);
       document.addEventListener("webkitfullscreenchange", onFs as EventListener);
-    });
+    }).catch(() => { if (!cancelled) setFailed(true); });
 
     return () => {
       cancelled = true;
@@ -83,7 +91,7 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
       try { playerRef.current?.destroy?.(); } catch { /* noop */ }
       playerRef.current = null;
     };
-  }, [videoId, lang, applyCaptions]);
+  }, [videoId, lang, applyCaptions, attempt]);
 
   const toggleExpand = useCallback(() => {
     const w = wrap.current;
@@ -92,7 +100,8 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
     if (cssFs) { setCssFs(false); return; }
     // Android/데스크톱: 컨테이너를 실제 전체화면으로(그 안의 API 플레이어 유지 → 자막 유지).
     const req = w && ((w as any).requestFullscreen || (w as any).webkitRequestFullscreen);
-    if (req) { try { req.call(w); } catch { setCssFs(true); } }
+    // requestFullscreen은 Promise를 돌려주며 거절될 수 있다(권한·iframe 정책) → CSS 풀필로 폴백.
+    if (req) { try { Promise.resolve(req.call(w)).catch(() => setCssFs(true)); } catch { setCssFs(true); } }
     else setCssFs(true); // iOS 등 미지원 → CSS 풀필
     setTimeout(() => playerRef.current && applyCaptions(playerRef.current), 600);
   }, [cssFs, applyCaptions]);
@@ -104,10 +113,19 @@ export function YouTubePlayer({ videoId, lang, title }: { videoId: string; lang:
   return (
     <div ref={wrap} style={wrapStyle} className="h-full w-full">
       <div ref={holder} className="absolute inset-0 h-full w-full" title={title} />
+      {failed && (
+        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center" style={{ background: "#1c140d", color: "#fff8ec" }}>
+          <p className="text-[14px] font-bold">{L("영상을 불러오지 못했습니다.", "The video could not be loaded.", "Видеог ачаалж чадсангүй.")}</p>
+          <div className="flex flex-wrap justify-center gap-2 text-[13px] font-bold">
+            <button onClick={() => setAttempt((n) => n + 1)} className="rounded-full px-4 py-2" style={{ background: "#9b3d2d", color: "#fff8ec" }}>{L("다시 시도", "Try again", "Дахин оролдох")}</button>
+            <a href={`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`} target="_blank" rel="noreferrer" className="rounded-full px-4 py-2" style={{ border: "1px solid rgba(255,248,236,.4)" }}>{L("YouTube에서 보기", "Watch on YouTube", "YouTube дээр үзэх")}</a>
+          </div>
+        </div>
+      )}
       <button
         onClick={toggleExpand}
-        aria-label={cssFs ? "확대 닫기" : "확대"}
-        style={{ position: "absolute", right: 10, top: 10, zIndex: 10, width: 34, height: 34, borderRadius: 8, border: "none", background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(2px)" }}
+        aria-label={cssFs ? L("확대 닫기", "Exit expanded view", "Томруулалтыг хаах") : L("확대", "Expand", "Томруулах")}
+        style={{ position: "absolute", right: 10, top: 10, zIndex: 10, width: 34, height: 34, borderRadius: 8, border: "none", background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 16, cursor: "pointer", display: failed ? "none" : "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(2px)" }}
       >
         {cssFs ? "✕" : "⛶"}
       </button>

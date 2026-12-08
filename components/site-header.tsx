@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
@@ -9,6 +9,7 @@ import { ERAS, DENOM_LIST, ROLE_LIST, REGIONS, denomOf, regionOf, roleTagsOf } f
 import { HERITAGE } from "@/lib/data/heritage";
 import { MapSettingsButton } from "@/components/map-settings";
 import { LocaleToggle, useLocale } from "@/components/locale-mode";
+import { usePopupKeys } from "@/components/use-popup-keys";
 import { t } from "@/lib/i18n/ui";
 import { tl } from "@/lib/i18n/labels";
 import { localName } from "@/lib/data/i18n-names";
@@ -110,11 +111,15 @@ function BrowseDrop({ open, setOpen, onPickPerson, onPickFocus, onPickYear, onPi
 }) {
   const id = "browse";
   const isOpen = open === id;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => setOpen(null), [setOpen]);
+  usePopupKeys(isOpen, close, rootRef, btnRef);
   const itemCls = "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12px] font-semibold transition-colors hover:bg-[#f2e3c8]";
   function Card({ title, children }: { title: string; children: React.ReactNode }) {
     return (
-      <div className="rounded-lg border p-2" style={{ borderColor: LINE, background: "rgba(255,255,255,.4)" }}>
-        <div className="px-1 pb-1 text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: "#80603b" }}>{title}</div>
+      <div role="group" aria-label={title} className="rounded-lg border p-2" style={{ borderColor: LINE, background: "rgba(255,255,255,.4)" }}>
+        <div aria-hidden className="px-1 pb-1 text-[10.5px] font-extrabold uppercase tracking-wider" style={{ color: "#80603b" }}>{title}</div>
         <div className="max-h-[240px] overflow-y-auto">{children}</div>
       </div>
     );
@@ -136,13 +141,13 @@ function BrowseDrop({ open, setOpen, onPickPerson, onPickFocus, onPickYear, onPi
     );
   }
   return (
-    <div className="relative" onMouseEnter={() => setOpen(id)} onMouseLeave={() => setOpen(isOpen ? null : open)}>
-      <button onClick={() => setOpen(isOpen ? null : id)}
+    <div ref={rootRef} className="relative" onMouseEnter={() => setOpen(id)} onMouseLeave={() => setOpen(isOpen ? null : open)}>
+      <button ref={btnRef} onClick={() => setOpen(isOpen ? null : id)} aria-expanded={isOpen} aria-controls="browse-panel"
         className={clsx("flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors", isOpen ? "bg-white/15 text-white" : "text-white/60 hover:bg-white/10 hover:text-white")}>
-        {t(locale, "nav.browse")}<span className="text-[8px] opacity-70">▾</span>
+        {t(locale, "nav.browse")}<span aria-hidden className="text-[8px] opacity-70">▾</span>
       </button>
       {isOpen && (
-        <div className="absolute right-0 top-full z-50 pt-2" style={{ width: "min(880px,94vw)" }}>
+        <div id="browse-panel" className="absolute right-0 top-full z-50 pt-2" style={{ width: "min(880px,94vw)" }}>
           <div className="rounded-xl border p-3 shadow-xl" style={{ background: PANEL, borderColor: LINE, maxHeight: "76vh", overflowY: "auto" }}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px,1fr))", gap: 10 }}>
               <Card title={t(locale, "browse.eras")}>
@@ -187,6 +192,10 @@ export function SiteHeader() {
   const { locale } = useLocale();
   const [open, setOpen] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mobileRoot = useRef<HTMLElement>(null);
+  const mobileBtn = useRef<HTMLButtonElement>(null);
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  usePopupKeys(mobileOpen, closeMobile, mobileRoot, mobileBtn);
 
   const goPerson = (pid: string) => { router.push(`/?person=${pid}`); setOpen(null); };
   const goFocus = (placeId: string) => { router.push(`/?focus=${placeId}`); setOpen(null); };
@@ -195,6 +204,7 @@ export function SiteHeader() {
 
   return (
     <header
+      ref={mobileRoot}
       className="sticky top-0 z-[1000] flex h-16 items-center justify-between gap-4 px-5 sm:px-7"
       style={{ background: "linear-gradient(180deg,#3a2a1c 0%,#2e2218 100%)", borderBottom: "1px solid rgba(255,248,236,0.08)", boxShadow: "0 4px 20px rgba(38,25,10,0.35)" }}
     >
@@ -227,7 +237,7 @@ export function SiteHeader() {
         <MapSettingsButton />
 
         {/* 모바일 햄버거 */}
-        <button onClick={() => setMobileOpen((v) => !v)} aria-label={t(locale, "nav.browse")} aria-expanded={mobileOpen}
+        <button ref={mobileBtn} onClick={() => setMobileOpen((v) => !v)} aria-label={t(locale, "nav.browse")} aria-expanded={mobileOpen} aria-controls="mobile-menu"
           className="ml-0.5 flex h-9 w-9 items-center justify-center rounded-full text-white/70 transition-colors hover:bg-white/10 hover:text-white lg:hidden">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">{mobileOpen ? <><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></> : <><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></>}</svg>
         </button>
@@ -235,7 +245,7 @@ export function SiteHeader() {
 
       {/* 모바일 메뉴 패널 */}
       {mobileOpen && (
-        <div className="absolute left-0 right-0 top-16 z-[999] border-t border-white/10 px-4 py-3 lg:hidden" style={{ background: "linear-gradient(180deg,#2e2218,#3a2a1c)", boxShadow: "0 12px 28px rgba(38,25,10,.45)" }}>
+        <div id="mobile-menu" className="absolute left-0 right-0 top-16 z-[999] border-t border-white/10 px-4 py-3 lg:hidden" style={{ background: "linear-gradient(180deg,#2e2218,#3a2a1c)", boxShadow: "0 12px 28px rgba(38,25,10,.45)" }}>
           <div className="flex flex-col gap-1">
             {PAGES.map((item) => {
               const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
