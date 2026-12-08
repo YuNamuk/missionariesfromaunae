@@ -1,5 +1,5 @@
 import "server-only";
-import { getSupabase } from "./supabase";
+import { readPublicPrefix, readPublicSetting } from "./public-data";
 
 // 관리자 카드별 편집 — 스키마 변경 없이 app_settings(JSONB)에 오버레이로 저장.
 //   key: content.person.<id>  → PersonContentOverride
@@ -19,33 +19,14 @@ export interface PersonContentOverride {
 }
 
 async function readSetting(key: string): Promise<unknown | null> {
-  const db = getSupabase();
-  if (!db) return null;
-  try {
-    const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
-    if (error || !data) return null;
-    return data.value ?? null;
-  } catch {
-    return null;
-  }
+  return readPublicSetting<unknown>(key);
 }
 
 /** 모든 인물 콘텐츠 오버레이를 한 번에(정적 생성 시 N+1 방지). */
 export async function fetchAllPersonContent(): Promise<Record<string, PersonContentOverride>> {
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", "content.person.%");
-    if (error || !data) return {};
-    const out: Record<string, PersonContentOverride> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      const id = row.key.replace("content.person.", "");
-      if (row.value && typeof row.value === "object") out[id] = row.value as PersonContentOverride;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  const out: Record<string, PersonContentOverride> = {};
+  for (const [id, v] of await readPublicPrefix("content.person.")) if (v && typeof v === "object") out[id] = v as PersonContentOverride;
+  return out;
 }
 
 export async function fetchPersonContent(id: string): Promise<PersonContentOverride | null> {

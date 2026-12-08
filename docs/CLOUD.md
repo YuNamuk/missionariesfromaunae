@@ -40,6 +40,11 @@ NODE_USE_ENV_PROXY=1 npm run build
 
 `buildAtlasData()`(`components/map/atlas-data.ts`)가 `lib/data/*` 시드 위에 DB 값을 덮는다. DB에 닿지 못하면 시드만으로 동작한다. 관리자 저장은 `/api/admin/save`가 역할을 확인한 뒤 service role로 쓴다.
 
+- **공개 페이지의 DB 읽기는 `lib/db/public-data.ts` 한 곳**을 거친다(키 하나·접두사 묶음·people 오버레이 단위로 Next 데이터 캐시, 5분). 새 공개 조회를 만들 때 `getSupabase()`로 직접 읽지 말고 여기 함수(`readPublicSetting`·`readPublicPrefix`·`readPublicPeople`)를 쓴다.
+- 관리자 저장은 캐시를 즉시 비운다(`revalidateTag("public-data")`). **스크립트로 DB를 직접 고치면 최대 5분 뒤** 사이트에 보인다. 바로 보려면 관리자 화면에서 아무 항목이나 저장하거나 재배포한다.
+- 캐시 읽기는 Vercel 사용량(8KB 단위, Hobby 월 한도 초과 시 그 달 캐시 정지)에 잡힌다. 페이지당 한국어 1~7단위, 영어·몽골어 26~38단위(인물 번역 전체 약 200KB를 읽는 페이지). 큰 묶음을 새로 읽게 하는 변경은 이 수치를 다시 잰다.
+- 함수 리전은 서울 `icn1`(`vercel.json`). 사용자(한국·몽골)와 DB(Supabase, SETUP.md의 서울 권장 — 실측 왕복으로 미국 밖 추정)에 가깝다. Hobby는 리전 하나만 가능.
+
 ## 관리자 요청 처리
 
 | 요청 | 확인 | 처리 후 |

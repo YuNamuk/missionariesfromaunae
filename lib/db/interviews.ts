@@ -1,5 +1,5 @@
 import "server-only";
-import { getSupabase } from "./supabase";
+import { readPublicPrefix, readPublicSetting } from "./public-data";
 import { fetchAllColumns } from "./columns";
 import { getPerson } from "@/lib/data";
 import { PHOTOS } from "@/lib/data/photos";
@@ -62,36 +62,21 @@ export function youtubeId(v?: string): string | null {
 }
 
 export async function fetchInterviewVideos(): Promise<Record<string, InterviewVideo>> {
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const { data } = await db.from("app_settings").select("value").eq("key", "interview.videos").maybeSingle();
-    return (data?.value && typeof data.value === "object" ? data.value : {}) as Record<string, InterviewVideo>;
-  } catch { return {}; }
+  const v = await readPublicSetting<unknown>("interview.videos");
+  return (v && typeof v === "object" ? v : {}) as Record<string, InterviewVideo>;
 }
 
 /** 관리자가 /admin에서 편집한 인터뷰 문답 오버레이(한국어). 있으면 컬럼 원본보다 우선. */
 async function fetchContentOverride(personId: string): Promise<InterviewContent | null> {
-  const db = getSupabase();
-  if (!db) return null;
-  try {
-    const { data } = await db.from("app_settings").select("value").eq("key", `interview.content.${personId}`).maybeSingle();
-    return (data?.value && typeof data.value === "object" ? data.value : null) as InterviewContent | null;
-  } catch { return null; }
+  const v = await readPublicSetting<unknown>(`interview.content.${personId}`);
+  return (v && typeof v === "object" ? v : null) as InterviewContent | null;
 }
 
 /** 모든 인터뷰 문답 오버레이(personId → 내용). 컬럼 없는 인물 인터뷰 포함용. */
 export async function fetchAllContentOverrides(): Promise<Record<string, InterviewContent>> {
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const { data } = await db.from("app_settings").select("key,value").like("key", "interview.content.%");
-    const out: Record<string, InterviewContent> = {};
-    for (const r of (data ?? []) as { key: string; value: unknown }[]) {
-      if (r.value && typeof r.value === "object") out[r.key.replace("interview.content.", "")] = r.value as InterviewContent;
-    }
-    return out;
-  } catch { return {}; }
+  const out: Record<string, InterviewContent> = {};
+  for (const [id, v] of await readPublicPrefix("interview.content.")) if (v && typeof v === "object") out[id] = v as InterviewContent;
+  return out;
 }
 
 export async function fetchInterviews(locale: Locale = "ko"): Promise<InterviewEntry[]> {

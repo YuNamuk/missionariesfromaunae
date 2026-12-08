@@ -1,5 +1,5 @@
 import "server-only";
-import { getSupabase } from "./supabase";
+import { readPublicPrefix } from "./public-data";
 import { RESEARCH_COLUMNS, type ResearchColumn } from "@/lib/data/columns";
 
 // 관리자 편집 오버레이 — app_settings의 key: column.<id> 에 ResearchColumn 전체 JSON 저장.
@@ -11,20 +11,9 @@ function isColumn(v: unknown): v is ResearchColumn {
 
 /** DB에 저장된 컬럼 오버레이 맵(id → ResearchColumn). */
 export async function fetchDbColumns(): Promise<Record<string, ResearchColumn>> {
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", "column.%");
-    if (error || !data) return {};
-    const out: Record<string, ResearchColumn> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      const id = row.key.replace("column.", "");
-      if (isColumn(row.value)) out[id] = { ...row.value, id };
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  const out: Record<string, ResearchColumn> = {};
+  for (const [id, v] of await readPublicPrefix("column.")) if (isColumn(v)) out[id] = { ...v, id };
+  return out;
 }
 
 /** 단일 컬럼(코드 기본 + DB 오버레이 병합). */

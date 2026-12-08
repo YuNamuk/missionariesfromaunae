@@ -1,5 +1,5 @@
 import "server-only";
-import { getSupabase } from "@/lib/db/supabase";
+import { readPublicPrefix, readPublicSetting } from "@/lib/db/public-data";
 import type { Locale } from "./locale";
 
 // 번역 오버레이 — 한국어가 원본(정적 데이터+관리자 ko 오버레이)이고, 영어·몽골어는
@@ -38,16 +38,12 @@ export interface InterviewI18n {
   qa?: { q: string; a: string }[];
 }
 
-async function readSetting<T>(key: string): Promise<T | null> {
-  const db = getSupabase();
-  if (!db) return null;
-  try {
-    const { data, error } = await db.from("app_settings").select("value").eq("key", key).maybeSingle();
-    if (error || !data) return null;
-    return (data.value ?? null) as T | null;
-  } catch {
-    return null;
-  }
+// 조회는 공개 데이터 스냅샷(캐시)에서 — lib/db/public-data.ts.
+const readSetting = readPublicSetting;
+async function readObjMap<T>(prefix: string): Promise<Record<string, T>> {
+  const out: Record<string, T> = {};
+  for (const [id, v] of await readPublicPrefix(prefix)) if (v && typeof v === "object") out[id] = v as T;
+  return out;
 }
 
 /** 인물 번역 오버레이(해당 로케일). ko면 null(정적 원본 사용). */
@@ -65,20 +61,7 @@ export async function fetchInterviewI18n(personId: string, locale: Locale): Prom
 /** 모든 인물 번역 오버레이(목록·사전 등 정적 생성 시 N+1 방지). */
 export async function fetchAllPersonI18n(locale: Locale): Promise<Record<string, PersonI18n>> {
   if (locale === "ko") return {};
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const prefix = `i18n.${locale}.person.`;
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", `${prefix}%`);
-    if (error || !data) return {};
-    const out: Record<string, PersonI18n> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      if (row.value && typeof row.value === "object") out[row.key.replace(prefix, "")] = row.value as PersonI18n;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readObjMap<PersonI18n>(`i18n.${locale}.person.`);
 }
 
 /** 페이지 카피 번역 오버레이. ko면 null. */
@@ -108,20 +91,7 @@ export interface PlaceDetailI18n {
 /** 장소 상세 번역(요약·기관·묘역 안내문·추가 안장자). ko면 빈 객체. */
 export async function fetchPlaceDetailI18n(locale: Locale): Promise<Record<string, PlaceDetailI18n>> {
   if (locale === "ko") return {};
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const prefix = `i18n.${locale}.placedetail.`;
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", `${prefix}%`);
-    if (error || !data) return {};
-    const out: Record<string, PlaceDetailI18n> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      if (row.value && typeof row.value === "object") out[row.key.replace(prefix, "")] = row.value as PlaceDetailI18n;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readObjMap<PlaceDetailI18n>(`i18n.${locale}.placedetail.`);
 }
 
 /** 관계 설명 번역 {`from|to|type`: note}. ko면 빈 객체. */
@@ -134,40 +104,14 @@ export interface HeritageI18n { name?: string; city?: string; region?: string; s
 /** 선교 유적지 번역 {id: {...}}. ko면 빈 객체. */
 export async function fetchAllHeritageI18n(locale: Locale): Promise<Record<string, HeritageI18n>> {
   if (locale === "ko") return {};
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const prefix = `i18n.${locale}.heritage.`;
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", `${prefix}%`);
-    if (error || !data) return {};
-    const out: Record<string, HeritageI18n> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      if (row.value && typeof row.value === "object") out[row.key.replace(prefix, "")] = row.value as HeritageI18n;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readObjMap<HeritageI18n>(`i18n.${locale}.heritage.`);
 }
 
 export interface TopicI18n { title?: string; intro?: string; analysis?: string; era?: string }
 /** 모든 주제 번역 오버레이. ko면 빈 객체. */
 export async function fetchAllTopicI18n(locale: Locale): Promise<Record<string, TopicI18n>> {
   if (locale === "ko") return {};
-  const db = getSupabase();
-  if (!db) return {};
-  try {
-    const prefix = `i18n.${locale}.topic.`;
-    const { data, error } = await db.from("app_settings").select("key,value").like("key", `${prefix}%`);
-    if (error || !data) return {};
-    const out: Record<string, TopicI18n> = {};
-    for (const row of data as { key: string; value: unknown }[]) {
-      if (row.value && typeof row.value === "object") out[row.key.replace(prefix, "")] = row.value as TopicI18n;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  return readObjMap<TopicI18n>(`i18n.${locale}.topic.`);
 }
 
 export type Quote = { text: string; source: string };

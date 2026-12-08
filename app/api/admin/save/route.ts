@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { PUBLIC_DATA_TAG } from "@/lib/db/public-data";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceSupabase } from "@/lib/db/supabase";
 import { isReservedSetting } from "@/lib/db/settings-scope";
@@ -7,8 +8,9 @@ import { authRole } from "@/lib/db/admin-auth";
 import { atLeast, isEmail, isRole, type Role } from "@/lib/data/roles";
 import { isProposableSettingKey, type Proposal } from "@/lib/data/proposals";
 
-// 편집 저장 후 ISR 캐시를 즉시 무효화 → 변경이 바로 반영(헤더 속도용 캐시와 양립).
+// 편집 저장 후 캐시를 즉시 무효화 → 변경이 바로 반영. 공개 데이터 스냅샷(lib/db/public-data.ts)은 태그로 즉시 만료.
 function revalidateSite() {
+  revalidateTag(PUBLIC_DATA_TAG, { expire: 0 });
   revalidatePath("/", "layout");
 }
 

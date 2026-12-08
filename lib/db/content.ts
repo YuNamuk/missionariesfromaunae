@@ -1,5 +1,5 @@
 import "server-only";
-import { getSupabase } from "./supabase";
+import { readPublicPeople, readPublicPrefix, readPublicSetting } from "./public-data";
 
 export interface PersonDbOverride {
   name?: string;
@@ -28,30 +28,22 @@ export interface ContentOverlay {
  * the DB isn't configured or unreachable, so the app falls back to static data.
  */
 export async function fetchOverlay(): Promise<ContentOverlay | null> {
-  const db = getSupabase();
-  if (!db) return null;
-  try {
-    const [settingsRes, peopleRes] = await Promise.all([
-      db.from("app_settings").select("key,value"),
-      db.from("people").select("id,name,name_en,life,org,role,summary,photo,wiki,burial_place_id,active_periods"),
-    ]);
-    if (settingsRes.error || peopleRes.error) return null;
-
-    const overlay: ContentOverlay = { terms: {}, people: {}, featured: {} };
-    for (const row of settingsRes.data ?? []) {
-      const v = (row as { key: string; value: unknown }).value;
-      if (row.key === "year_min") overlay.yearMin = Number(v);
-      else if (row.key === "year_max") overlay.yearMax = Number(v);
-      else if (row.key.startsWith("term.")) overlay.terms[row.key.slice(5)] = String(v);
-      else if (row.key === "meta.featured" && v && typeof v === "object") {
-        for (const [id, on] of Object.entries(v as Record<string, unknown>)) overlay.featured[id] = !!on;
-      }
-    }
-    for (const p of peopleRes.data ?? []) {
-      overlay.people[(p as { id: string }).id] = p as PersonDbOverride;
-    }
-    return overlay;
-  } catch {
-    return null;
+  // 필요한 키만 읽는다(lib/db/public-data.ts 캐시). people 조회가 실패하면 전체를 정적 시드로.
+  const [people, yearMin, yearMax, terms, featured] = await Promise.all([
+    readPublicPeople(),
+    readPublicSetting<unknown>("year_min"),
+    readPublicSetting<unknown>("year_max"),
+    readPublicPrefix("term."),
+    readPublicSetting<unknown>("meta.featured"),
+  ]);
+  if (!people) return null;
+  const overlay: ContentOverlay = { terms: {}, people: {}, featured: {} };
+  if (yearMin !== null) overlay.yearMin = Number(yearMin);
+  if (yearMax !== null) overlay.yearMax = Number(yearMax);
+  for (const [k, v] of terms) overlay.terms[k] = String(v);
+  if (featured && typeof featured === "object") {
+    for (const [id, on] of Object.entries(featured as Record<string, unknown>)) overlay.featured[id] = !!on;
   }
+  for (const p of people) overlay.people[(p as { id: string }).id] = p as PersonDbOverride;
+  return overlay;
 }
