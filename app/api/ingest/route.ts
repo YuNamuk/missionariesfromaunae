@@ -8,13 +8,14 @@ const Body = z.object({
 
 /**
  * POST /api/ingest  { urls: string[] }
- * Protected by the INGEST_TOKEN header so the crawler can't be triggered
- * anonymously. Each URL is robots-checked, fetched politely, and staged in the
- * review queue with its source URL recorded.
+ * INGEST_TOKEN 헤더가 있어야만 동작한다. 환경변수가 없으면 닫혀 있다(예전엔 열려 있어
+ * 누구나 서버가 임의 URL을 가져오게 할 수 있었음 — IMPROVEMENTS E3). 존치 여부는 CLAUDE.md 우선 지시 3번.
+ * Each URL is robots-checked, fetched politely, and staged in the review queue.
  */
 export async function POST(req: Request) {
   const token = process.env.INGEST_TOKEN;
-  if (token && req.headers.get("x-ingest-token") !== token) {
+  if (!token) return NextResponse.json({ error: "disabled" }, { status: 404 });
+  if (req.headers.get("x-ingest-token") !== token) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 

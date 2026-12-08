@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/db/supabase";
+import { authRole } from "@/lib/db/admin-auth";
+import { atLeast } from "@/lib/data/roles";
 import { getPerson, getRelationships, activePeriods } from "@/lib/data";
 import { profileFor } from "@/lib/data/profiles";
 
@@ -69,17 +71,15 @@ async function callAnthropic(context: string, prompt: string): Promise<{ text?: 
 
 export async function POST(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return NextResponse.json({ error: "no token" }, { status: 401 });
   const db = getServiceSupabase();
-  const { data: userData, error: userErr } = await db.auth.getUser(token);
-  const email = userData?.user?.email?.toLowerCase();
-  const { data: adminRow } = await db.from("app_settings").select("value").eq("key", "admins").single();
-  const admins = (adminRow?.value as string[] | undefined)?.map((e) => e.toLowerCase()) ?? [process.env.ADMIN_EMAIL?.toLowerCase()];
-  if (userErr || !email || !admins.includes(email)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // 다른 관리자 API와 같은 판정(authRole: roles 맵 → 레거시 admins). 유료 모델 호출이라 파워 이상.
+  const { role } = await authRole(db, token);
+  if (!role) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!atLeast(role, "power")) return NextResponse.json({ error: "권한이 없습니다." }, { status: 403 });
 
   let body: { people?: string[]; era?: string; prompt?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "bad json" }, { status: 400 }); }
-  const people = (body.people ?? []).filter((x) => typeof x === "string");
+  const people = (Array.isArray(body.people) ? body.people : []).filter((x): x is string => typeof x === "string");
   if (people.length === 0) return NextResponse.json({ error: "선교사를 1명 이상 선택하세요" }, { status: 400 });
 
   const context = buildContext(people, body.era ?? "");

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "@/lib/db/supabase";
+import { authRole } from "@/lib/db/admin-auth";
+import { atLeast } from "@/lib/data/roles";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -37,13 +39,11 @@ async function colorize(buf: Buffer, mime: string): Promise<Buffer | null> {
 
 export async function POST(req: Request) {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  if (!token) return NextResponse.json({ error: "no token" }, { status: 401 });
   const db = getServiceSupabase();
-  const { data: userData, error: userErr } = await db.auth.getUser(token);
-  const email = userData?.user?.email?.toLowerCase();
-  const { data: adminRow } = await db.from("app_settings").select("value").eq("key", "admins").single();
-  const admins = (adminRow?.value as string[] | undefined)?.map((e) => e.toLowerCase()) ?? [process.env.ADMIN_EMAIL?.toLowerCase()];
-  if (userErr || !email || !admins.includes(email)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // 다른 관리자 API와 같은 판정(authRole: roles 맵 → 레거시 admins). 공개 사진을 바로 바꾸므로 파워 이상.
+  const { role } = await authRole(db, token);
+  if (!role) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!atLeast(role, "power")) return NextResponse.json({ error: "권한이 없습니다." }, { status: 403 });
 
   let form: FormData;
   try { form = await req.formData(); } catch { return NextResponse.json({ error: "bad form" }, { status: 400 }); }
@@ -51,6 +51,8 @@ export async function POST(req: Request) {
   const id = String(form.get("id") || "").trim();
   const doColor = String(form.get("colorize") || "") === "1";
   if (!(file instanceof Blob) || !id) return NextResponse.json({ error: "file·id 필요" }, { status: 400 });
+  // id는 저장 경로가 되므로 인물 id 모양만 허용(경로 조작 방지).
+  if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(id)) return NextResponse.json({ error: "잘못된 id" }, { status: 400 });
 
   const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
   const ext = mime === "image/png" ? "png" : "jpg";

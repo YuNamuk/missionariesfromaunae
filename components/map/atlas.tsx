@@ -123,11 +123,17 @@ function FitToSelection({ targets, focusKey, fit, skipFirst, skipRef }: { target
     }
     if (targets.length === 0) return;
     const { maxZoom, pad } = ZOOM_PRESET[fit] ?? ZOOM_PRESET.tight;
-    if (targets.length === 1) {
-      map.flyTo(targets[0], maxZoom, { duration: 0.5, easeLinearity: 0.25 });
-      return;
-    }
-    map.flyToBounds(L.latLngBounds(targets), { paddingTopLeft: [pad + 20, pad], paddingBottomRight: [pad + 20, pad + 50], maxZoom, duration: 0.5, easeLinearity: 0.25 });
+    const run = () => {
+      if (targets.length === 1) map.flyTo(targets[0], maxZoom, { duration: 0.5, easeLinearity: 0.25 });
+      else map.flyToBounds(L.latLngBounds(targets), { paddingTopLeft: [pad + 20, pad], paddingBottomRight: [pad + 20, pad + 50], maxZoom, duration: 0.5, easeLinearity: 0.25 });
+    };
+    // 폰에서 상세 패널이 열려 지도가 숨겨진 동안(display:none → 크기 0)에는 줌 계산이 NaN이 되어
+    // Leaflet이 예외를 던지고 페이지 전체가 죽는다. 지도가 다시 보여 크기가 생기면(resize) 그때 맞춘다.
+    const sized = () => { const s = map.getSize(); return s.x > 0 && s.y > 0; };
+    if (sized()) { run(); return; }
+    const onResize = () => { if (!sized()) return; map.off("resize", onResize); run(); };
+    map.on("resize", onResize);
+    return () => { map.off("resize", onResize); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusKey, fit]);
   return null;
@@ -417,7 +423,8 @@ export function Atlas({ data, lens = "people" }: { data: AtlasData; lens?: Lens 
   const [rightOpen, setRightOpen] = useState(true);
   const [shared, setShared] = useState(false);
   // 폰: 첫 화면은 전체 지도(패널 닫힘). 마커/항목을 고르면 우측 상세를 하단 시트로 연다.
-  const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width:760px)").matches;
+  // 기준 폭은 아래 CSS의 폰 레이아웃(@media max-width:820px, 패널이 열리면 지도를 숨김)과 같아야 한다.
+  const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width:820px)").matches;
   useEffect(() => { if (isPhone()) { setLeftOpen(false); setRightOpen(false); } }, []);
   useEffect(() => { if (selected && isPhone()) setRightOpen(true); }, [selected]);
   // 지도 표시 설정(줌 강도·마커 크기·이름표)은 상단 헤더의 ⚙에서 조작 — 전역 컨텍스트 구독.
